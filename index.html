@@ -1,0 +1,2234 @@
+<!DOCTYPE html>
+<html lang="te">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VINOD AUTO PRINT SHOPEE — Cloud Print Portal</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Telugu:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', 'Noto Sans Telugu', system-ui, -apple-system, sans-serif;
+      background-color: #f1f5f9;
+      background-image: radial-gradient(#cbd5e1 1px, transparent 1px);
+      background-size: 18px 18px;
+      color: #0f172a;
+    }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    .btn-primary-red {
+      background-color: #a93226;
+      color: #ffffff;
+    }
+    .btn-primary-red:hover {
+      background-color: #922b21;
+    }
+    .btn-primary-red:active {
+      transform: scale(0.99);
+    }
+    .toast-enter { animation: slideUp 0.22s ease-out forwards; }
+    @keyframes slideUp {
+      from { opacity: 0; transform: translate(-50%, 14px); }
+      to { opacity: 1; transform: translate(-50%, 0); }
+    }
+    /* A4 Preview aspect ratio container */
+    .a4-sheet {
+      aspect-ratio: 210 / 297;
+      background: #ffffff;
+      box-shadow: 0 4px 18px rgba(15, 23, 42, 0.12);
+    }
+    .manual-a4-stage {
+      position: relative;
+      width: 100%;
+      max-width: 300px;
+      aspect-ratio: 210 / 297;
+      background: #ffffff;
+      background-image:
+        linear-gradient(to right, rgba(203,213,225,0.35) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(203,213,225,0.35) 1px, transparent 1px);
+      background-size: 16px 16px;
+      border: 1.5px solid #94a3b8;
+      border-radius: 6px;
+      overflow: hidden;
+      touch-action: none;
+      box-shadow: 0 6px 20px rgba(15,23,42,0.12);
+      margin: 0 auto;
+    }
+    .manual-item {
+      position: absolute;
+      cursor: grab;
+      user-select: none;
+      touch-action: none;
+      transform-origin: center center;
+    }
+    .manual-item:active { cursor: grabbing; }
+    .manual-item.selected {
+      outline: 2px solid #a93226;
+      outline-offset: 2px;
+      box-shadow: 0 4px 14px rgba(169,50,38,0.28);
+    }
+    /* Crop canvas styling */
+    #crop-canvas {
+      touch-action: none;
+      cursor: grab;
+      background: #1e293b;
+    }
+    #crop-canvas:active {
+      cursor: grabbing;
+    }
+    /* Print stylesheet for exact A4 top-end side-by-side ID layout */
+    #print-area { display: none; }
+    @media print {
+      @page {
+        size: A4 portrait;
+        margin: 8mm;
+      }
+      body {
+        background: #ffffff !important;
+        background-image: none !important;
+        margin: 0 !important;
+        padding: 0 !important;
+      }
+      body * { visibility: hidden !important; }
+      #print-area, #print-area * { visibility: visible !important; }
+      #print-area {
+        display: block !important;
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 100%;
+        background: #ffffff;
+      }
+      .print-page-break { page-break-after: always; }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Compact Top Switcher Bar -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200/90 shadow-xs">
+    <div class="max-w-5xl mx-auto px-3 sm:px-5 h-13 py-2 flex items-center justify-between gap-2">
+      <div id="brand-secret-trigger" class="flex items-center gap-2 min-w-0 cursor-pointer select-none" title="VINOD AUTO PRINT SHOPEE">
+        <div class="w-8 h-8 rounded-lg bg-[#a93226] text-white flex items-center justify-center shrink-0">
+          <i data-lucide="printer" class="w-4 h-4"></i>
+        </div>
+        <span id="top-shop-name" class="text-sm font-bold text-slate-800 truncate">VINOD AUTO PRINT SHOPEE</span>
+      </div>
+
+      <nav id="owner-nav" class="hidden items-center gap-1 bg-slate-100 p-0.5 rounded-lg shrink-0" style="display:none;" role="tablist">
+        <button id="tab-customer" type="button" role="tab" aria-selected="true"
+          class="nav-tab px-2.5 py-1.5 rounded-md text-xs font-semibold transition bg-white text-[#a93226] shadow-sm whitespace-nowrap">
+          Customer
+        </button>
+        <button id="tab-owner" type="button" role="tab" aria-selected="false"
+          class="nav-tab px-2.5 py-1.5 rounded-md text-xs font-semibold transition text-slate-600 hover:text-slate-900 whitespace-nowrap flex items-center gap-1">
+          <span>Shop Dashboard</span>
+          <span id="pending-badge" class="px-1.5 py-0.2 rounded-full bg-amber-500 text-white text-[10px] font-bold tabular-nums">1</span>
+        </button>
+        <button id="tab-qr" type="button" role="tab" aria-selected="false"
+          class="nav-tab px-2.5 py-1.5 rounded-md text-xs font-semibold transition text-slate-600 hover:text-slate-900 whitespace-nowrap">
+          QR &amp; Rates
+        </button>
+        <button id="btn-owner-lock" type="button" title="Lock Dashboard"
+          class="p-1.5 rounded-md text-slate-500 hover:text-[#a93226] hover:bg-white transition">
+          <i data-lucide="lock" class="w-3.5 h-3.5"></i>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="flex-1 w-full px-3 sm:px-5 py-4 sm:py-6">
+
+    <!-- ==================== CUSTOMER VIEW (Matching Uploaded Interface) ==================== -->
+    <section id="view-customer" class="max-w-[460px] mx-auto">
+      <div class="bg-white rounded-2xl shadow-lg border border-slate-200/80 p-4 sm:p-5">
+
+        <!-- 1. Dashed Upload Dropzone (PDF ONLY) -->
+        <div id="drop-zone"
+          class="border-2 border-dashed border-slate-700/80 hover:border-[#a93226] bg-slate-50/40 rounded-xl px-4 py-6 text-center cursor-pointer transition">
+          <div class="text-4xl mb-2 select-none" aria-hidden="true">📁</div>
+          <p class="text-[15px] font-bold text-slate-900">PDF ఫైల్స్ ఇక్కడ ఎంచుకోండి లేదా డ్రాగ్ చేయండి</p>
+          <p class="text-xs font-medium text-[#a93226] mt-1">(మాత్రమే PDF ఫైల్స్ • Max Size: 25MB)</p>
+          <input id="file-input" type="file" multiple accept=".pdf,application/pdf" class="hidden" />
+        </div>
+
+        <!-- Selected Files Strip -->
+        <div id="selected-files-list" class="mt-3 space-y-2 hidden"></div>
+
+        <!-- 2. Three Quick Mode Cards (Matching Screenshot) -->
+        <div class="grid grid-cols-3 gap-2.5 mt-4">
+          <button type="button" id="mode-idcard" data-mode="idcard"
+            class="mode-card flex flex-col items-center justify-center text-center py-3 px-1.5 rounded-xl border border-slate-200 bg-white hover:border-[#a93226]/60 shadow-xs transition">
+            <span class="text-2xl mb-1 leading-none" aria-hidden="true">🪪</span>
+            <span class="text-[11px] sm:text-xs font-bold text-slate-800 leading-tight">ID Card</span>
+            <span class="text-[10px] text-slate-500 leading-tight mt-0.5">(Aadhaar/PAN)</span>
+          </button>
+
+          <button type="button" id="mode-certificate" data-mode="certificate"
+            class="mode-card flex flex-col items-center justify-center text-center py-3 px-1.5 rounded-xl border border-slate-200 bg-white hover:border-[#a93226]/60 shadow-xs transition">
+            <span class="text-2xl mb-1 leading-none" aria-hidden="true">📄</span>
+            <span class="text-[11px] sm:text-xs font-bold text-slate-800 leading-tight">Certificate</span>
+            <span class="text-[10px] text-slate-500 leading-tight mt-0.5">(Multiple)</span>
+          </button>
+
+          <button type="button" id="mode-manual" data-mode="manual"
+            class="mode-card flex flex-col items-center justify-center text-center py-3 px-1.5 rounded-xl border-2 border-[#a93226] bg-red-50/40 shadow-xs transition">
+            <span class="text-2xl mb-1 leading-none" aria-hidden="true">✋</span>
+            <span class="text-[11px] sm:text-xs font-bold text-[#a93226] leading-tight">Manual</span>
+            <span class="text-[10px] text-slate-500 leading-tight mt-0.5">Layout</span>
+          </button>
+        </div>
+
+        <!-- ID Card Panel (Visible when ID Card Mode is selected) -->
+        <div id="id-card-panel" class="hidden mt-4 p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h3 class="text-xs font-bold text-slate-900">ID కార్డ్ ఫ్రంట్ &amp; బ్యాక్ (A4 సైడ్-బై-సైడ్)</h3>
+              <p class="text-[10px] text-slate-500">85.6×54mm • A4 టాప్‌లో పక్కపక్కనే ప్రింట్ అవుతుంది</p>
+            </div>
+            <select id="id-doc-type" class="text-[11px] font-semibold border border-slate-300 rounded-lg px-2 py-1 bg-white">
+              <option value="Aadhaar Card">Aadhaar</option>
+              <option value="PAN Card">PAN Card</option>
+              <option value="Voter ID">Voter ID</option>
+              <option value="Driving Licence">DL / Other</option>
+            </select>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <!-- Front Upload -->
+            <div class="bg-white border border-slate-200 rounded-xl p-2 text-center space-y-1.5">
+              <p class="text-[11px] font-bold text-slate-700">Front Side (ముందు)</p>
+              <div id="id-front-preview" class="aspect-[85.6/54] rounded-lg bg-slate-100 border border-dashed border-slate-300 flex items-center justify-center overflow-hidden">
+                <span class="text-[10px] text-slate-400">ఫోటో లేదు</span>
+              </div>
+              <div class="flex gap-1 justify-center">
+                <button id="btn-upload-front" type="button" class="flex-1 text-[10px] font-semibold bg-slate-800 text-white py-1 px-2 rounded-md hover:bg-slate-700">అప్‌లోడ్</button>
+                <button id="btn-crop-front" type="button" class="hidden text-[10px] font-semibold bg-[#a93226] text-white py-1 px-2 rounded-md hover:bg-[#922b21]">క్రాప్</button>
+              </div>
+              <input id="input-id-front" type="file" accept="image/*" class="hidden" />
+            </div>
+
+            <!-- Back Upload -->
+            <div class="bg-white border border-slate-200 rounded-xl p-2 text-center space-y-1.5">
+              <p class="text-[11px] font-bold text-slate-700">Back Side (వెనుక)</p>
+              <div id="id-back-preview" class="aspect-[85.6/54] rounded-lg bg-slate-100 border border-dashed border-slate-300 flex items-center justify-center overflow-hidden">
+                <span class="text-[10px] text-slate-400">ఫోటో లేదు</span>
+              </div>
+              <div class="flex gap-1 justify-center">
+                <button id="btn-upload-back" type="button" class="flex-1 text-[10px] font-semibold bg-slate-800 text-white py-1 px-2 rounded-md hover:bg-slate-700">అప్‌లోడ్</button>
+                <button id="btn-crop-back" type="button" class="hidden text-[10px] font-semibold bg-[#a93226] text-white py-1 px-2 rounded-md hover:bg-[#922b21]">క్రాప్</button>
+              </div>
+              <input id="input-id-back" type="file" accept="image/*" class="hidden" />
+            </div>
+          </div>
+
+          <!-- Mini Live A4 Top-End Preview -->
+          <div class="bg-white border border-slate-200 rounded-xl p-2.5 flex items-center gap-3">
+            <div class="w-16 shrink-0 a4-sheet border border-slate-300 rounded-sm p-1 flex flex-col">
+              <div class="grid grid-cols-2 gap-0.5 mt-0.5">
+                <div id="mini-a4-front" class="aspect-[85.6/54] bg-slate-200 rounded-[1px] overflow-hidden"></div>
+                <div id="mini-a4-back" class="aspect-[85.6/54] bg-slate-200 rounded-[1px] overflow-hidden"></div>
+              </div>
+            </div>
+            <div class="text-[11px] text-slate-600 leading-snug">
+              <p class="font-bold text-slate-800">A4 టాప్-ఎండ్ ఆటో లేఅవుట్</p>
+              <p class="mt-0.5">రెండు సైడ్‌లు ఖచ్చితంగా A4 పైభాగంలో పక్కపక్కనే (85.6×54mm) సెట్ అవుతాయి.</p>
+              <label class="inline-flex items-center gap-1.5 mt-1.5 cursor-pointer text-[10px] font-semibold text-slate-700">
+                <input id="id-bw-enhance" type="checkbox" checked class="rounded border-slate-300 accent-[#a93226]" />
+                B&amp;W క్లియర్ కాంట్రాస్ట్ ఫిల్టర్
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <!-- Certificate (Multiple Photos & Files) Panel -->
+        <div id="certificate-panel" class="hidden mt-4 p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h3 class="text-xs font-bold text-slate-900">Certificate / Multiple Files అప్‌లోడ్</h3>
+              <p class="text-[10px] text-slate-500">ఫోటోలు (JPG/PNG) &amp; PDF ఫైల్స్ అన్నీ ఒకేసారి అప్‌లోడ్ చేయవచ్చు</p>
+            </div>
+            <button id="btn-upload-cert" type="button"
+              class="shrink-0 inline-flex items-center gap-1 bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-semibold px-3 py-1.5 rounded-lg transition">
+              <i data-lucide="upload" class="w-3.5 h-3.5"></i> యాడ్ చేయండి
+            </button>
+            <input id="input-cert-files" type="file" multiple accept="image/*,.pdf,.doc,.docx" class="hidden" />
+          </div>
+          <div id="cert-drop-box"
+            class="border border-dashed border-slate-400 hover:border-[#a93226] bg-white rounded-lg p-4 text-center cursor-pointer transition">
+            <p class="text-xs font-semibold text-slate-700">ఇక్కడ క్లిక్ చేసి సర్టిఫికెట్ ఫోటోలు లేదా ఫైల్స్ ఎంచుకోండి</p>
+            <p class="text-[10px] text-slate-500 mt-0.5">JPG, PNG, WebP, PDF, DOC సపోర్ట్ అవుతాయి</p>
+          </div>
+        </div>
+
+        <!-- Manual A4 Free-Arrange Photo Layout Panel -->
+        <div id="manual-panel" class="mt-4 p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h3 class="text-xs font-bold text-slate-900">Manual A4 లేఅవుట్ (మీ ఇష్టం వచ్చినట్లు అమర్చండి)</h3>
+              <p class="text-[10px] text-slate-500">ఫోటోలు యాడ్ చేసి A4 పేపర్‌పై డ్రాగ్, సైజ్ &amp; రొటేట్ చేయండి</p>
+            </div>
+            <button id="btn-add-manual-photo" type="button"
+              class="shrink-0 inline-flex items-center gap-1 bg-[#a93226] hover:bg-[#922b21] text-white text-[11px] font-bold px-3 py-1.5 rounded-lg transition">
+              <i data-lucide="image-plus" class="w-3.5 h-3.5"></i> ఫోటో యాడ్
+            </button>
+            <input id="input-manual-photos" type="file" multiple accept="image/*" class="hidden" />
+          </div>
+
+          <!-- Interactive A4 Stage -->
+          <div id="manual-a4-stage" class="manual-a4-stage">
+            <div id="manual-empty-hint" class="absolute inset-0 flex flex-col items-center justify-center text-center p-4 pointer-events-none">
+              <i data-lucide="move" class="w-7 h-7 text-slate-300 mb-1.5"></i>
+              <p class="text-[11px] font-semibold text-slate-400">ఫోటోలు యాడ్ చేసి ఇక్కడ మీ ఇష్టం వచ్చినట్లు సర్దండి</p>
+            </div>
+          </div>
+
+          <!-- Controls for Selected Photo -->
+          <div id="manual-controls" class="hidden bg-white border border-slate-200 rounded-lg p-2.5 space-y-2">
+            <div class="flex items-center gap-2">
+              <span class="text-[10px] font-bold text-slate-600 w-10">సైజ్</span>
+              <input id="manual-size-slider" type="range" min="15" max="98" value="44" class="flex-1 accent-[#a93226]" />
+              <span id="manual-size-val" class="text-[10px] font-bold text-slate-700 w-8 text-right tabular-nums">44%</span>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-1.5">
+              <button id="btn-manual-edge-crop" type="button"
+                class="flex-1 inline-flex items-center justify-center gap-1 py-1.5 px-2 rounded-md bg-[#a93226] text-white text-[10px] font-bold hover:bg-[#922b21] whitespace-nowrap">
+                <i data-lucide="scan" class="w-3 h-3"></i> Edge Crop
+              </button>
+              <button id="btn-manual-crop" type="button"
+                class="flex-1 inline-flex items-center justify-center gap-1 py-1.5 px-2 rounded-md border border-[#a93226]/40 bg-red-50 text-[#a93226] text-[10px] font-bold hover:bg-red-100 whitespace-nowrap">
+                <i data-lucide="sliders" class="w-3 h-3"></i> Adjust
+              </button>
+              <button id="btn-manual-rotate" type="button"
+                class="flex-1 inline-flex items-center justify-center gap-1 py-1.5 rounded-md border border-slate-300 text-[10px] font-semibold hover:bg-slate-50">
+                <i data-lucide="rotate-cw" class="w-3 h-3"></i> 90°
+              </button>
+              <button id="btn-manual-front" type="button"
+                class="flex-1 inline-flex items-center justify-center gap-1 py-1.5 rounded-md border border-slate-300 text-[10px] font-semibold hover:bg-slate-50">
+                <i data-lucide="layers" class="w-3 h-3"></i> ముందుకు
+              </button>
+              <button id="btn-manual-grid" type="button"
+                class="flex-1 inline-flex items-center justify-center gap-1 py-1.5 rounded-md border border-slate-300 text-[10px] font-semibold hover:bg-slate-50">
+                <i data-lucide="layout-grid" class="w-3 h-3"></i> ఆటో గ్రిడ్
+              </button>
+              <button id="btn-manual-delete" type="button"
+                class="inline-flex items-center justify-center px-2.5 py-1.5 rounded-md bg-rose-50 text-rose-700 border border-rose-200 text-[10px] font-semibold hover:bg-rose-100">
+                <i data-lucide="trash-2" class="w-3 h-3"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3. Copies & Print Mode Row (Matching Screenshot) -->
+        <div class="grid grid-cols-12 gap-3 mt-4">
+          <div class="col-span-5">
+            <label for="opt-copies" class="block text-xs font-bold text-slate-800 mb-1.5">Copies</label>
+            <input id="opt-copies" type="number" min="1" max="500" value="1"
+              class="w-full h-11 px-3 text-sm font-semibold border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-[#a93226]/30 focus:border-[#a93226] tabular-nums" />
+          </div>
+          <div class="col-span-7">
+            <label for="opt-print-mode" class="block text-xs font-bold text-slate-800 mb-1.5">Print Mode</label>
+            <select id="opt-print-mode"
+              class="w-full h-11 px-2.5 text-sm font-medium border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-[#a93226]/30 focus:border-[#a93226]"></select>
+          </div>
+        </div>
+
+        <!-- Live Rates Strip (Customer Visibility) -->
+        <div class="mt-3 px-3 py-2 rounded-lg bg-amber-50/70 border border-amber-200/80 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11px] text-slate-700">
+          <span><strong>B&amp;W:</strong> <span id="strip-bw" class="tabular-nums">₹2</span></span>
+          <span><strong>Color:</strong> <span id="strip-color" class="tabular-nums">₹10</span></span>
+          <span><strong>ID A4:</strong> <span id="strip-id" class="tabular-nums">₹5 / ₹15</span></span>
+          <span><strong>Photo 4×6:</strong> <span id="strip-photo" class="tabular-nums">₹20</span></span>
+        </div>
+
+        <!-- 4. Custom Pages (Optional) -->
+        <div class="mt-3.5">
+          <label for="opt-custom-pages" class="block text-xs font-bold text-slate-800 mb-1.5">
+            Custom Pages <span class="font-normal text-slate-500">(ఐచ్ఛికం)</span>
+          </label>
+          <input id="opt-custom-pages" type="text" placeholder="ఉదా: 1-3, 5 (ఖాళీ వదిలితే అన్ని పేజీలు)"
+            class="w-full h-11 px-3 text-sm border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-[#a93226]/30 focus:border-[#a93226]" />
+        </div>
+
+        <!-- 5. Optional Name / Phone -->
+        <div class="grid grid-cols-2 gap-2.5 mt-3">
+          <input id="cust-name" type="text" placeholder="పేరు (ఐచ్ఛికం)"
+            class="h-10 px-3 text-xs border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-[#a93226]/30" />
+          <input id="cust-phone" type="tel" maxlength="10" placeholder="ఫోన్ నంబర్ (ఐచ్ఛికం)"
+            class="h-10 px-3 text-xs border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-[#a93226]/30 tabular-nums" />
+        </div>
+
+        <!-- 6. Main Brick-Red Action Button (Matching Screenshot) -->
+        <button id="btn-preview-pay" type="button"
+          class="btn-primary-red w-full mt-5 h-12 rounded-lg font-bold text-sm sm:text-[15px] shadow-sm transition flex items-center justify-center gap-2">
+          <span>Preview and payment</span>
+          <span id="btn-total-pill" class="text-xs font-semibold bg-white/20 px-2 py-0.5 rounded tabular-nums">₹0</span>
+        </button>
+
+        <!-- Latest Order Status Banner -->
+        <div id="customer-order-status" class="hidden mt-4 p-3 rounded-xl bg-emerald-50 border border-emerald-200 flex items-start gap-2.5">
+          <i data-lucide="check-circle-2" class="w-5 h-5 text-emerald-600 shrink-0 mt-0.5"></i>
+          <div class="text-xs min-w-0 flex-1">
+            <p class="font-bold text-emerald-900">ఆర్డర్ పెట్టబడింది! టోకెన్: <span id="last-order-token" class="tabular-nums"></span></p>
+            <p class="text-emerald-700 mt-0.5">షాప్ డ్యాష్‌బోర్డ్‌లో అప్రూవ్ చేయగానే ప్రింట్ వస్తుంది.</p>
+            <button id="btn-jump-owner" type="button" class="hidden mt-1.5 font-bold text-[#a93226] underline">Shop Dashboard లో చూడండి →</button>
+          </div>
+        </div>
+
+        <!-- 7. Footer Links & Merchant Info (Matching Screenshot) -->
+        <div class="mt-5 pt-4 border-t border-slate-200 text-center space-y-2.5">
+          <div class="flex flex-wrap justify-center gap-x-2 gap-y-1 text-[11px] font-semibold text-slate-700">
+            <button type="button" data-info="about" class="info-link hover:text-[#a93226]">About Us</button>
+            <span class="text-slate-300">•</span>
+            <button type="button" data-info="contact" class="info-link hover:text-[#a93226]">Contact Us</button>
+            <span class="text-slate-300">•</span>
+            <button type="button" data-info="terms" class="info-link hover:text-[#a93226]">Terms &amp; Conditions</button>
+            <span class="text-slate-300">•</span>
+            <button type="button" data-info="privacy" class="info-link hover:text-[#a93226]">Privacy Policy</button>
+            <span class="text-slate-300">•</span>
+            <button type="button" data-info="refund" class="info-link hover:text-[#a93226]">Refund Policy</button>
+          </div>
+          <div class="text-xs text-slate-500 space-y-0.5">
+            <p>Merchant: <strong id="footer-merchant" class="text-slate-700">VINOD AUTO PRINT SHOPEE</strong></p>
+            <p>Support: <span id="footer-support" class="tabular-nums font-medium text-slate-600">9666384257</span></p>
+          </div>
+          <p class="text-[10px] text-slate-400">Powered by VINOD ITHAGANI</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SHOP OWNER DESKTOP DASHBOARD ==================== -->
+    <section id="view-owner" class="hidden max-w-4xl mx-auto space-y-4">
+      <div class="grid grid-cols-3 gap-3">
+        <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+          <p class="text-xs font-medium text-slate-500">పెండింగ్ ఆర్డర్లు</p>
+          <p id="kpi-pending" class="text-2xl font-bold text-amber-600 mt-1 tabular-nums">0</p>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+          <p class="text-xs font-medium text-slate-500">ప్రింట్ పూర్తయినవి</p>
+          <p id="kpi-printed" class="text-2xl font-bold text-emerald-600 mt-1 tabular-nums">0</p>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+          <p class="text-xs font-medium text-slate-500">నేటి ఆదాయం</p>
+          <p id="kpi-revenue" class="text-2xl font-bold text-[#a93226] mt-1 tabular-nums">₹0</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <button type="button" data-filter="all" class="filter-btn px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-900 text-white">అన్నీ</button>
+          <button type="button" data-filter="pending" class="filter-btn px-3 py-1.5 rounded-full text-xs font-semibold bg-white border border-slate-200 text-slate-700">పెండింగ్</button>
+          <button type="button" data-filter="printed" class="filter-btn px-3 py-1.5 rounded-full text-xs font-semibold bg-white border border-slate-200 text-slate-700">ప్రింట్ అయ్యింది</button>
+          <button type="button" data-filter="rejected" class="filter-btn px-3 py-1.5 rounded-full text-xs font-semibold bg-white border border-slate-200 text-slate-700">తిరస్కరించబడింది</button>
+        </div>
+        <button id="btn-sound-toggle" type="button"
+          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-50">
+          <i data-lucide="volume-2" class="w-3.5 h-3.5"></i>
+          <span>సౌండ్: ఆన్</span>
+        </button>
+      </div>
+
+      <div id="orders-list" class="space-y-3"></div>
+    </section>
+
+    <!-- ==================== QR & RATES SETTINGS VIEW ==================== -->
+    <section id="view-qr" class="hidden max-w-4xl mx-auto">
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <!-- Counter QR Poster -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm flex flex-col items-center text-center">
+          <span class="text-[11px] font-bold uppercase tracking-wide text-[#a93226] bg-red-50 px-3 py-1 rounded-full">షాప్ కౌంటర్ QR పోస్టర్</span>
+          <h2 id="poster-shop-name" class="text-xl font-bold text-slate-900 mt-3">VINOD AUTO PRINT SHOPEE</h2>
+          <p class="text-xs text-slate-500 mt-1">ఫోటోలు • PDF • ID కార్డ్ ఆటో-ప్రింట్ కోసం స్కాన్ చేయండి</p>
+          <div class="mt-4 p-3 bg-white rounded-xl border-2 border-[#a93226] shadow-xs">
+            <div id="qrcode-box" class="w-44 h-44 flex items-center justify-center"></div>
+          </div>
+          <p id="poster-phone" class="text-xs font-semibold text-slate-600 mt-3 tabular-nums">Support / UPI: 9666384257</p>
+          <button id="btn-print-qr" type="button"
+            class="btn-primary-red mt-4 inline-flex items-center gap-1.5 text-xs font-bold px-5 py-2.5 rounded-lg shadow-sm transition">
+            <i data-lucide="printer" class="w-4 h-4"></i> QR పోస్టర్ ప్రింట్ చేయండి
+          </button>
+        </div>
+
+        <!-- Shop & Rates Form -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3.5">
+          <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+            <i data-lucide="settings" class="w-4 h-4 text-[#a93226]"></i>
+            షాప్ వివరాలు &amp; ధరల జాబితా (₹)
+          </h3>
+          <div>
+            <label for="cfg-shop-name" class="block text-xs font-medium text-slate-600 mb-1">షాప్ పేరు (Merchant)</label>
+            <input id="cfg-shop-name" type="text" value="VINOD AUTO PRINT SHOPEE"
+              class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg" />
+          </div>
+          <div>
+            <label for="cfg-shop-phone" class="block text-xs font-medium text-slate-600 mb-1">ఫోన్ / UPI నంబర్ (Support)</label>
+            <input id="cfg-shop-phone" type="text" value="9666384257"
+              class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg tabular-nums" />
+          </div>
+          <div>
+            <label for="cfg-site-url" class="block text-xs font-medium text-slate-600 mb-1">లైవ్ వెబ్‌సైట్ లింక్ (QR కోసం)</label>
+            <input id="cfg-site-url" type="url" value="https://dreamy-buttercream-2f7022.netlify.app/" placeholder="ఉదా: https://vinod-print.netlify.app"
+              class="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg" />
+            <p class="text-[10px] text-slate-500 mt-1">ఫైల్‌ను ఆన్‌లైన్‌లో (Netlify Drop / GitHub Pages) హోస్ట్ చేసి ఆ లింక్ ఇక్కడ పేస్ట్ చేస్తే QR స్కాన్ చేస్తే నేరుగా ఓపెన్ అవుతుంది.</p>
+          </div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label for="cfg-bw-single" class="block text-[11px] font-medium text-slate-600 mb-1">B&amp;W Single (₹)</label>
+              <input id="cfg-bw-single" type="number" min="1" value="2" class="w-full px-2.5 py-1.5 text-sm border border-slate-300 rounded-lg tabular-nums" />
+            </div>
+            <div>
+              <label for="cfg-bw-double" class="block text-[11px] font-medium text-slate-600 mb-1">B&amp;W Double (₹)</label>
+              <input id="cfg-bw-double" type="number" min="1" value="3" class="w-full px-2.5 py-1.5 text-sm border border-slate-300 rounded-lg tabular-nums" />
+            </div>
+            <div>
+              <label for="cfg-color-single" class="block text-[11px] font-medium text-slate-600 mb-1">Color Single (₹)</label>
+              <input id="cfg-color-single" type="number" min="1" value="10" class="w-full px-2.5 py-1.5 text-sm border border-slate-300 rounded-lg tabular-nums" />
+            </div>
+            <div>
+              <label for="cfg-color-double" class="block text-[11px] font-medium text-slate-600 mb-1">Color Double (₹)</label>
+              <input id="cfg-color-double" type="number" min="1" value="18" class="w-full px-2.5 py-1.5 text-sm border border-slate-300 rounded-lg tabular-nums" />
+            </div>
+            <div>
+              <label for="cfg-id-bw" class="block text-[11px] font-medium text-slate-600 mb-1">ID A4 B&amp;W (₹)</label>
+              <input id="cfg-id-bw" type="number" min="1" value="5" class="w-full px-2.5 py-1.5 text-sm border border-slate-300 rounded-lg tabular-nums" />
+            </div>
+            <div>
+              <label for="cfg-id-color" class="block text-[11px] font-medium text-slate-600 mb-1">ID A4 Color (₹)</label>
+              <input id="cfg-id-color" type="number" min="1" value="15" class="w-full px-2.5 py-1.5 text-sm border border-slate-300 rounded-lg tabular-nums" />
+            </div>
+            <div>
+              <label for="cfg-photo-bw" class="block text-[11px] font-medium text-slate-600 mb-1">B&amp;W Photo (₹)</label>
+              <input id="cfg-photo-bw" type="number" min="1" value="10" class="w-full px-2.5 py-1.5 text-sm border border-slate-300 rounded-lg tabular-nums" />
+            </div>
+            <div>
+              <label for="cfg-photo-4x6" class="block text-[11px] font-medium text-slate-600 mb-1">Color 4×6 Photo (₹)</label>
+              <input id="cfg-photo-4x6" type="number" min="1" value="20" class="w-full px-2.5 py-1.5 text-sm border border-slate-300 rounded-lg tabular-nums" />
+            </div>
+          </div>
+          <div>
+            <label for="cfg-owner-pin" class="block text-xs font-medium text-slate-600 mb-1">ఓనర్ డాష్‌బోర్డ్ PIN (డిఫాల్ట్: 1234)</label>
+            <input id="cfg-owner-pin" type="password" inputmode="numeric" maxlength="8" value="1234"
+              class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg tabular-nums" />
+          </div>
+          <button id="btn-save-settings" type="button"
+            class="w-full py-2.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold transition">
+            రేట్లు &amp; వివరాలు సేవ్ చేయండి
+          </button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== ID CARD CROPPER MODAL ==================== -->
+  <div id="crop-modal" class="fixed inset-0 z-50 hidden bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-3">
+    <div class="bg-white rounded-2xl max-w-lg w-full overflow-hidden shadow-2xl">
+      <div class="flex items-center justify-between px-4 py-3 border-b border-slate-200">
+        <div>
+          <h3 id="crop-title" class="text-sm font-bold text-slate-900">ID కార్డ్ క్రాప్ టూల్</h3>
+          <p class="text-[11px] text-slate-500">ఫోటోను డ్రాగ్ / జూమ్ చేసి ఫ్రేమ్‌లో సరిగ్గా సెట్ చేయండి (85.6×54mm)</p>
+        </div>
+        <button id="btn-close-crop" type="button" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div class="p-4 bg-slate-900 flex flex-col items-center">
+        <canvas id="crop-canvas" width="428" height="270" class="w-full max-w-[428px] rounded-lg border-2 border-dashed border-amber-400 shadow-lg"></canvas>
+      </div>
+      <div class="p-4 space-y-3 bg-white">
+        <div class="flex items-center gap-3">
+          <span class="text-xs font-semibold text-slate-600 w-16">జూమ్</span>
+          <input id="crop-zoom" type="range" min="0.5" max="3" step="0.05" value="1" class="flex-1 accent-[#a93226]" />
+          <button id="btn-crop-rotate" type="button" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold hover:bg-slate-50">
+            <i data-lucide="rotate-cw" class="w-3.5 h-3.5"></i> 90°
+          </button>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div class="flex items-center gap-2">
+            <span class="text-[11px] font-semibold text-slate-600 whitespace-nowrap">బ్రైట్‌నెస్</span>
+            <input id="crop-brightness" type="range" min="50" max="160" step="2" value="100" class="flex-1 accent-[#a93226]" />
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="text-[11px] font-semibold text-slate-600 whitespace-nowrap">కాంట్రాస్ట్</span>
+            <input id="crop-contrast" type="range" min="50" max="180" step="2" value="100" class="flex-1 accent-[#a93226]" />
+          </div>
+        </div>
+        <div class="flex items-center justify-between gap-2 pt-1">
+          <button id="btn-crop-reset" type="button" class="px-3 py-2 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50">రీసెట్</button>
+          <button id="btn-crop-apply" type="button" class="btn-primary-red flex-1 py-2 rounded-lg text-xs font-bold">క్రాప్ సేవ్ చేయండి</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== PREVIEW & PAYMENT MODAL ==================== -->
+  <div id="checkout-modal" class="fixed inset-0 z-50 hidden bg-slate-900/75 backdrop-blur-sm flex items-center justify-center p-3">
+    <div class="bg-white rounded-2xl max-w-md w-full max-h-[92vh] flex flex-col overflow-hidden shadow-2xl">
+      <div class="flex items-center justify-between px-4 py-3 border-b border-slate-200">
+        <h3 class="text-sm font-bold text-slate-900">ప్రింట్ ప్రివ్యూ &amp; పేమెంట్</h3>
+        <button id="btn-close-checkout" type="button" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div class="p-4 overflow-y-auto space-y-4">
+        <div id="checkout-preview-box" class="bg-slate-100 rounded-xl p-3 flex flex-col items-center justify-center min-h-[180px]"></div>
+
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-1.5 text-xs">
+          <div class="flex justify-between"><span class="text-slate-600">ప్రింట్ మోడ్</span><strong id="chk-mode" class="text-slate-900"></strong></div>
+          <div class="flex justify-between"><span class="text-slate-600">పేజీలు / షీట్లు</span><strong id="chk-pages" class="tabular-nums"></strong></div>
+          <div class="flex justify-between"><span class="text-slate-600">కాపీలు</span><strong id="chk-copies" class="tabular-nums"></strong></div>
+          <div class="border-t border-slate-200 pt-2 mt-1 flex justify-between text-sm">
+            <span class="font-bold text-slate-900">చెల్లించాల్సిన మొత్తం</span>
+            <strong id="chk-total" class="text-[#a93226] text-base tabular-nums"></strong>
+          </div>
+        </div>
+
+        <div class="text-center text-[11px] text-slate-500 bg-amber-50 border border-amber-200 rounded-lg p-2.5">
+          షాప్ కౌంటర్ వద్ద లేదా UPI నంబర్ <strong id="chk-upi" class="text-slate-800 tabular-nums"></strong> కు చెల్లించి ఆర్డర్ కన్ఫర్మ్ చేయండి.
+        </div>
+
+        <button id="btn-confirm-order" type="button"
+          class="btn-primary-red w-full py-3 rounded-xl font-bold text-sm shadow-sm">
+          ఆర్డర్ కన్ఫర్మ్ చేయండి (Send to Shop)
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== FILE PREVIEW / INFO MODAL ==================== -->
+  <div id="generic-modal" class="fixed inset-0 z-50 hidden bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-3">
+    <div class="bg-white rounded-2xl max-w-xl w-full max-h-[90vh] flex flex-col overflow-hidden shadow-xl">
+      <div class="flex items-center justify-between px-4 py-3 border-b border-slate-200">
+        <h3 id="generic-modal-title" class="text-sm font-bold text-slate-900 truncate"></h3>
+        <button id="btn-close-generic" type="button" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div id="generic-modal-body" class="p-4 overflow-auto flex-1 text-xs sm:text-sm text-slate-700 leading-relaxed"></div>
+    </div>
+  </div>
+
+  <!-- ==================== 4-CORNER EDGE-TO-EDGE CROPPER MODAL ==================== -->
+  <div id="edge-crop-modal" class="fixed inset-0 z-50 hidden bg-slate-900/85 backdrop-blur-sm flex items-center justify-center p-3">
+    <div class="bg-white rounded-2xl max-w-lg w-full overflow-hidden shadow-2xl flex flex-col max-h-[94vh]">
+      <div class="flex items-center justify-between px-4 py-3 border-b border-slate-200">
+        <div>
+          <h3 id="edge-crop-title" class="text-sm font-bold text-slate-900">ఎడ్జ్-టు-ఎడ్జ్ క్రాప్ టూల్ (4 కార్నర్స్)</h3>
+          <p class="text-[11px] text-slate-500">4 మూలల పాయింట్లను డాక్యుమెంట్ / ఫోటో అంచులకు డ్రాగ్ చేయండి</p>
+        </div>
+        <button id="btn-close-edge-crop" type="button" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div class="p-3 bg-slate-900 flex items-center justify-center overflow-hidden">
+        <canvas id="edge-crop-canvas" width="420" height="360" class="max-w-full rounded-lg touch-none cursor-crosshair"></canvas>
+      </div>
+      <div class="p-3.5 space-y-3 bg-white">
+        <div class="grid grid-cols-2 gap-3">
+          <div class="flex items-center gap-2">
+            <span class="text-[11px] font-semibold text-slate-600 whitespace-nowrap">బ్రైట్‌నెస్</span>
+            <input id="edge-brightness" type="range" min="60" max="155" step="2" value="100" class="flex-1 accent-[#a93226]" />
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="text-[11px] font-semibold text-slate-600 whitespace-nowrap">కాంట్రాస్ట్</span>
+            <input id="edge-contrast" type="range" min="60" max="180" step="2" value="105" class="flex-1 accent-[#a93226]" />
+          </div>
+        </div>
+        <div class="flex items-center justify-between gap-2">
+          <button id="btn-edge-reset" type="button" class="px-3 py-2 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50">రీసెట్</button>
+          <button id="btn-edge-bw" type="button" class="px-3 py-2 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50">B&amp;W: ఆఫ్</button>
+          <button id="btn-edge-apply" type="button" class="btn-primary-red flex-1 py-2 rounded-lg text-xs font-bold">క్రాప్ సేవ్ చేయండి</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== OWNER PIN LOGIN MODAL ==================== -->
+  <div id="owner-pin-modal" class="fixed inset-0 z-50 hidden bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-xs w-full p-5 shadow-2xl space-y-4 text-center">
+      <div class="w-11 h-11 rounded-full bg-red-50 text-[#a93226] mx-auto flex items-center justify-center">
+        <i data-lucide="shield-check" class="w-6 h-6"></i>
+      </div>
+      <div>
+        <h3 class="text-base font-bold text-slate-900">Owner Login</h3>
+        <p class="text-xs text-slate-500 mt-0.5">Shop Dashboard ఓపెన్ చేయడానికి మీ PIN నమోదు చేయండి</p>
+      </div>
+      <input id="owner-pin-input" type="password" inputmode="numeric" maxlength="8" placeholder="PIN (ఉదా: 1234)"
+        class="w-full h-11 px-3 text-center text-lg font-bold tracking-widest border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#a93226]/40 tabular-nums" />
+      <p id="owner-pin-error" class="hidden text-xs font-semibold text-rose-600">తప్పు PIN! మళ్ళీ ప్రయత్నించండి.</p>
+      <div class="flex gap-2">
+        <button id="btn-cancel-pin" type="button" class="flex-1 py-2.5 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50">రద్దు</button>
+        <button id="btn-submit-pin" type="button" class="btn-primary-red flex-1 py-2.5 rounded-lg text-xs font-bold">Unlock</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2.5 rounded-xl bg-slate-900 text-white text-xs sm:text-sm font-medium shadow-lg toast-enter"></div>
+
+  <!-- Hidden Print Area -->
+  <div id="print-area"></div>
+
+  <script>
+    // Safe inline SVG demo image
+    function makeDemoSvg(label, sub, color) {
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="514" height="324" viewBox="0 0 514 324">
+        <rect width="514" height="324" rx="14" fill="#ffffff" stroke="${color}" stroke-width="6"/>
+        <rect x="0" y="0" width="514" height="58" rx="10" fill="${color}"/>
+        <text x="24" y="38" font-family="sans-serif" font-size="22" font-weight="700" fill="#ffffff">${label}</text>
+        <rect x="24" y="84" width="110" height="130" rx="8" fill="#e2e8f0"/>
+        <text x="158" y="112" font-family="sans-serif" font-size="16" font-weight="700" fill="#0f172a">${sub}</text>
+        <rect x="158" y="132" width="310" height="12" rx="4" fill="#cbd5e1"/>
+        <rect x="158" y="156" width="250" height="12" rx="4" fill="#cbd5e1"/>
+        <rect x="158" y="180" width="280" height="12" rx="4" fill="#cbd5e1"/>
+        <text x="24" y="276" font-family="monospace" font-size="22" font-weight="700" fill="#334155">XXXX XXXX 1234</text>
+      </svg>`;
+      return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    }
+
+    const state = {
+      activeTab: 'customer',
+      ownerUnlocked: false,
+      mode: 'manual', // 'idcard' | 'certificate' | 'manual'
+      filter: 'all',
+      soundEnabled: true,
+      orderCounter: 103,
+      config: {
+        shopName: 'VINOD AUTO PRINT SHOPEE',
+        shopPhone: '9666384257',
+        websiteUrl: 'https://charming-chebakia-819280.netlify.app/',
+        ownerPin: '1234',
+        rates: {
+          bwSingle: 2,
+          bwDouble: 3,
+          colorSingle: 10,
+          colorDouble: 18,
+          idBw: 5,
+          idColor: 15,
+          photoBw: 10,
+          photo4x6: 20,
+        },
+      },
+      draftFiles: [], // { id, name, type, pages, sizeLabel, dataUrl }
+      manualItems: [], // { id, name, dataUrl, x, y, wPct, rotate, z }
+      selectedManualId: null,
+      manualZCounter: 1,
+      idCard: {
+        docType: 'Aadhaar Card',
+        frontRaw: null,
+        frontCropped: null,
+        backRaw: null,
+        backCropped: null,
+        bwEnhance: true,
+      },
+      selectedPrintMode: 'bwSingle',
+      copies: 1,
+      customPages: '',
+      orders: [
+        {
+          id: 'PR-101',
+          customerName: 'రమేష్ కుమార్',
+          phone: '9848012345',
+          mode: 'idcard',
+          docType: 'Aadhaar Card',
+          printModeLabel: 'ID Card B&W A4',
+          status: 'pending',
+          createdAt: '2 నిమిషాల క్రితం',
+          copies: 1,
+          pages: 1,
+          totalAmount: 5,
+          isIdPair: true,
+          frontImg: makeDemoSvg('AADHAAR FRONT (DEMO)', '85.6 × 54mm Card', '#a93226'),
+          backImg: makeDemoSvg('AADHAAR BACK (DEMO)', 'Address Side • A4 Top', '#1e3a8a'),
+          files: [],
+        },
+        {
+          id: 'PR-102',
+          customerName: 'లక్ష్మి ప్రియ',
+          phone: '9701122334',
+          mode: 'manual',
+          printModeLabel: 'Color Single',
+          status: 'printed',
+          createdAt: '15 నిమిషాల క్రితం',
+          copies: 1,
+          pages: 2,
+          totalAmount: 20,
+          isIdPair: false,
+          files: [
+            {
+              name: 'Project_Front_Page.pdf',
+              type: 'application/pdf',
+              pages: 2,
+              sizeLabel: '840 KB',
+              dataUrl: makeDemoSvg('PDF SAMPLE', 'Color Single A4 Print', '#047857'),
+            },
+          ],
+        },
+      ],
+    };
+
+    // Cropper transient state
+    const cropState = {
+      side: 'front', // 'front' | 'back' | 'manual'
+      manualId: null,
+      img: null,
+      scale: 1,
+      rotate: 0,
+      brightness: 100,
+      contrast: 100,
+      offsetX: 0,
+      offsetY: 0,
+      dragging: false,
+      lastX: 0,
+      lastY: 0,
+    };
+
+    function escapeHtml(s) {
+      return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add('hidden'), 2600);
+    }
+
+    function playChime() {
+      if (!state.soundEnabled) return;
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(680, ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(900, ctx.currentTime + 0.12);
+        gain.gain.setValueAtTime(0.11, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.3);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.31);
+      } catch (e) {}
+    }
+
+    function getPrintModes() {
+      const r = state.config.rates;
+      return [
+        { key: 'bwSingle', label: `Black & White (₹${r.bwSingle}/page)`, price: r.bwSingle, short: 'B&W Single' },
+        { key: 'bwDouble', label: `B&W Double Side (₹${r.bwDouble}/sheet)`, price: r.bwDouble, short: 'B&W Double' },
+        { key: 'colorSingle', label: `Color Print (₹${r.colorSingle}/page)`, price: r.colorSingle, short: 'Color Single' },
+        { key: 'colorDouble', label: `Color Double Side (₹${r.colorDouble}/sheet)`, price: r.colorDouble, short: 'Color Double' },
+        { key: 'idBw', label: `ID Card B&W A4 (₹${r.idBw}/sheet)`, price: r.idBw, short: 'ID Card B&W' },
+        { key: 'idColor', label: `ID Card Color A4 (₹${r.idColor}/sheet)`, price: r.idColor, short: 'ID Card Color' },
+        { key: 'photoBw', label: `B&W Photo Print (₹${r.photoBw}/photo)`, price: r.photoBw, short: 'B&W Photo' },
+        { key: 'photo4x6', label: `Color 4×6 Photo (₹${r.photo4x6}/photo)`, price: r.photo4x6, short: 'Color 4×6 Photo' },
+      ];
+    }
+
+    function populatePrintModes() {
+      const sel = document.getElementById('opt-print-mode');
+      const modes = getPrintModes();
+      sel.innerHTML = modes.map((m) => `<option value="${m.key}">${escapeHtml(m.label)}</option>`).join('');
+      if (modes.some((m) => m.key === state.selectedPrintMode)) sel.value = state.selectedPrintMode;
+      else state.selectedPrintMode = modes[0].key;
+
+      const r = state.config.rates;
+      document.getElementById('strip-bw').textContent = `₹${r.bwSingle}`;
+      document.getElementById('strip-color').textContent = `₹${r.colorSingle}`;
+      document.getElementById('strip-id').textContent = `₹${r.idBw} / ₹${r.idColor}`;
+      document.getElementById('strip-photo').textContent = `₹${r.photo4x6}`;
+    }
+
+    // Parse custom pages string like "1-3, 5"
+    function countCustomPages(str) {
+      if (!str || !str.trim()) return 0;
+      const set = new Set();
+      str.split(',').forEach((part) => {
+        const clean = part.trim();
+        if (!clean) return;
+        if (clean.includes('-')) {
+          const [a, b] = clean.split('-').map((n) => parseInt(n.trim(), 10));
+          if (!isNaN(a) && !isNaN(b) && a > 0 && b >= a && b - a <= 500) {
+            for (let i = a; i <= b; i++) set.add(i);
+          }
+        } else {
+          const n = parseInt(clean, 10);
+          if (!isNaN(n) && n > 0) set.add(n);
+        }
+      });
+      return set.size;
+    }
+
+    function computeOrderSummary() {
+      const modes = getPrintModes();
+      const modeObj = modes.find((m) => m.key === state.selectedPrintMode) || modes[0];
+      const copies = Math.max(1, parseInt(state.copies, 10) || 1);
+
+      let pages = 0;
+      if (state.mode === 'idcard') {
+        pages = (state.idCard.frontCropped || state.idCard.backCropped) ? 1 : 0;
+      } else if (state.mode === 'manual' && state.manualItems.length > 0 && state.draftFiles.length === 0) {
+        pages = 1;
+      } else {
+        const customCount = countCustomPages(state.customPages);
+        if (customCount > 0) {
+          pages = customCount;
+        } else {
+          pages = state.draftFiles.reduce((sum, f) => sum + (parseInt(f.pages, 10) || 1), 0);
+          if (state.mode === 'manual' && state.manualItems.length > 0) pages += 1;
+        }
+      }
+      const total = pages * modeObj.price * copies;
+      return { modeObj, copies, pages, total };
+    }
+
+    function updateTotalUI() {
+      const { total } = computeOrderSummary();
+      document.getElementById('btn-total-pill').textContent = `₹${total}`;
+    }
+
+    // Mode Selection (ID Card / Certificate / Manual)
+    function setMode(mode) {
+      state.mode = mode;
+      document.querySelectorAll('.mode-card').forEach((card) => {
+        const active = card.dataset.mode === mode;
+        const title = card.querySelector('span:nth-child(2)');
+        if (active) {
+          card.className = 'mode-card flex flex-col items-center justify-center text-center py-3 px-1.5 rounded-xl border-2 border-[#a93226] bg-red-50/40 shadow-xs transition';
+          title.className = 'text-[11px] sm:text-xs font-bold text-[#a93226] leading-tight';
+        } else {
+          card.className = 'mode-card flex flex-col items-center justify-center text-center py-3 px-1.5 rounded-xl border border-slate-200 bg-white hover:border-[#a93226]/60 shadow-xs transition';
+          title.className = 'text-[11px] sm:text-xs font-bold text-slate-800 leading-tight';
+        }
+      });
+
+      document.getElementById('id-card-panel').classList.toggle('hidden', mode !== 'idcard');
+      document.getElementById('certificate-panel').classList.toggle('hidden', mode !== 'certificate');
+      document.getElementById('manual-panel').classList.toggle('hidden', mode !== 'manual');
+      if (window.lucide) lucide.createIcons();
+      if (mode === 'idcard') {
+        state.selectedPrintMode = 'idBw';
+        document.getElementById('opt-print-mode').value = 'idBw';
+      } else if (state.selectedPrintMode === 'idBw' || state.selectedPrintMode === 'idColor') {
+        state.selectedPrintMode = 'bwSingle';
+        document.getElementById('opt-print-mode').value = 'bwSingle';
+      }
+      updateTotalUI();
+    }
+
+    // Tab switching
+    function switchTab(tab) {
+      state.activeTab = tab;
+      ['customer', 'owner', 'qr'].forEach((t) => {
+        const active = t === tab;
+        document.getElementById(`view-${t}`).classList.toggle('hidden', !active);
+        const btn = document.getElementById(`tab-${t}`);
+        btn.setAttribute('aria-selected', String(active));
+        if (active) {
+          btn.classList.add('bg-white', 'text-[#a93226]', 'shadow-sm');
+          btn.classList.remove('text-slate-600');
+        } else {
+          btn.classList.remove('bg-white', 'text-[#a93226]', 'shadow-sm');
+          btn.classList.add('text-slate-600');
+        }
+      });
+      if (tab === 'owner') renderOrders();
+      if (tab === 'qr') renderQrCode();
+      if (window.lucide) lucide.createIcons();
+    }
+
+    // Normal File Upload Handling
+    function formatSize(bytes) {
+      if (bytes < 1024) return bytes + ' B';
+      if (bytes < 1024 * 1024) return Math.round(bytes / 1024) + ' KB';
+      return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+    }
+
+    // Top dropzone: PDF ONLY
+    function handleFiles(fileList) {
+      const files = Array.from(fileList || []);
+      if (!files.length) return;
+      files.forEach((file) => {
+        if (file.size > 25 * 1024 * 1024) {
+          showToast(`${file.name}: 25MB కంటే ఎక్కువ సైజు ఉంది`);
+          return;
+        }
+        const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
+        if (!isPdf) {
+          showToast('ఇక్కడ మాత్రమే PDF ఫైల్స్ ఎంచుకోండి! ఫోటోల కోసం Certificate లేదా Manual ఎంచుకోండి.');
+          return;
+        }
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          state.draftFiles.push({
+            id: 'f-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+            name: file.name,
+            type: 'application/pdf',
+            pages: 1,
+            sizeLabel: formatSize(file.size),
+            dataUrl: e.target.result,
+          });
+          renderDraftFiles();
+          updateTotalUI();
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    // Certificate uploader: BOTH photos AND files
+    function handleCertFiles(fileList) {
+      const files = Array.from(fileList || []);
+      if (!files.length) return;
+      files.forEach((file) => {
+        if (file.size > 25 * 1024 * 1024) {
+          showToast(`${file.name}: 25MB కంటే ఎక్కువ సైజు ఉంది`);
+          return;
+        }
+        const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
+        const isImg = file.type.startsWith('image/');
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          state.draftFiles.push({
+            id: 'c-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+            name: file.name,
+            type: isPdf ? 'application/pdf' : (isImg ? file.type : 'application/octet-stream'),
+            pages: 1,
+            sizeLabel: formatSize(file.size),
+            rawDataUrl: e.target.result,
+            dataUrl: e.target.result,
+          });
+          renderDraftFiles();
+          updateTotalUI();
+        };
+        reader.readAsDataURL(file);
+      });
+      showToast(`${files.length} సర్టిఫికెట్ ఫైల్(లు) జోడించబడ్డాయి`);
+    }
+
+    // ==================== MANUAL A4 DRAG-AND-ARRANGE ====================
+    function renderManualStage() {
+      const stage = document.getElementById('manual-a4-stage');
+      const hint = document.getElementById('manual-empty-hint');
+      const ctrls = document.getElementById('manual-controls');
+      if (!stage) return;
+
+      // Remove old items
+      stage.querySelectorAll('.manual-item').forEach((el) => el.remove());
+
+      if (!state.manualItems.length) {
+        hint.classList.remove('hidden');
+        ctrls.classList.add('hidden');
+        updateTotalUI();
+        return;
+      }
+      hint.classList.add('hidden');
+
+      state.manualItems.forEach((item) => {
+        const el = document.createElement('div');
+        el.className = 'manual-item' + (item.id === state.selectedManualId ? ' selected' : '');
+        el.dataset.id = item.id;
+        el.style.left = item.x + '%';
+        el.style.top = item.y + '%';
+        el.style.width = item.wPct + '%';
+        el.style.zIndex = item.z;
+        el.style.transform = `rotate(${item.rotate}deg)`;
+        el.innerHTML = `<img src="${item.dataUrl}" draggable="false" class="w-full h-auto block rounded-[2px] pointer-events-none shadow-sm" alt="${escapeHtml(item.name)}" />`;
+
+        el.addEventListener('pointerdown', (e) => {
+          e.stopPropagation();
+          state.selectedManualId = item.id;
+          item.z = ++state.manualZCounter;
+          syncManualControls();
+          renderManualStage();
+
+          const freshEl = stage.querySelector(`.manual-item[data-id="${item.id}"]`);
+          const stageRect = stage.getBoundingClientRect();
+          const startX = e.clientX;
+          const startY = e.clientY;
+          const origX = item.x;
+          const origY = item.y;
+
+          const onMove = (ev) => {
+            const dxPct = ((ev.clientX - startX) / stageRect.width) * 100;
+            const dyPct = ((ev.clientY - startY) / stageRect.height) * 100;
+            item.x = Math.max(-10, Math.min(92, origX + dxPct));
+            item.y = Math.max(-10, Math.min(92, origY + dyPct));
+            if (freshEl) {
+              freshEl.style.left = item.x + '%';
+              freshEl.style.top = item.y + '%';
+            }
+          };
+          const onUp = () => {
+            window.removeEventListener('pointermove', onMove);
+            window.removeEventListener('pointerup', onUp);
+          };
+          window.addEventListener('pointermove', onMove);
+          window.addEventListener('pointerup', onUp);
+        });
+
+        stage.appendChild(el);
+      });
+
+      syncManualControls();
+      updateTotalUI();
+    }
+
+    function syncManualControls() {
+      const ctrls = document.getElementById('manual-controls');
+      const sel = state.manualItems.find((x) => x.id === state.selectedManualId);
+      if (!sel) {
+        ctrls.classList.add('hidden');
+        return;
+      }
+      ctrls.classList.remove('hidden');
+      document.getElementById('manual-size-slider').value = sel.wPct;
+      document.getElementById('manual-size-val').textContent = sel.wPct + '%';
+    }
+
+    function handleManualPhotos(fileList) {
+      const files = Array.from(fileList || []).filter((f) => f.type.startsWith('image/'));
+      if (!files.length) {
+        showToast('దయచేసి ఫోటోలు (JPG/PNG) మాత్రమే ఎంచుకోండి');
+        return;
+      }
+      files.forEach((file, idx) => {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const count = state.manualItems.length;
+          const col = count % 2;
+          const row = Math.floor(count / 2) % 3;
+          const item = {
+            id: 'm-' + Date.now() + '-' + idx + '-' + Math.random().toString(36).slice(2, 5),
+            name: file.name,
+            rawDataUrl: e.target.result,
+            dataUrl: e.target.result,
+            x: 5 + col * 48,
+            y: 4 + row * 31,
+            wPct: 42,
+            rotate: 0,
+            z: ++state.manualZCounter,
+          };
+          state.manualItems.push(item);
+          state.selectedManualId = item.id;
+          renderManualStage();
+        };
+        reader.readAsDataURL(file);
+      });
+      showToast(`${files.length} ఫోటో(లు) A4 షీట్‌పై జోడించబడ్డాయి — డ్రాగ్ చేసి అమర్చండి!`);
+    }
+
+    function autoGridManualItems() {
+      const n = state.manualItems.length;
+      if (!n) return;
+      const cols = n === 1 ? 1 : 2;
+      const rows = Math.ceil(n / cols);
+      const cellW = cols === 1 ? 82 : 43;
+      state.manualItems.forEach((item, i) => {
+        const c = i % cols;
+        const r = Math.floor(i / cols);
+        item.wPct = cellW;
+        item.rotate = 0;
+        item.x = cols === 1 ? 9 : (5 + c * 47);
+        item.y = Math.min(82, 4 + r * Math.floor(90 / Math.max(rows, 1)));
+      });
+      renderManualStage();
+      showToast('A4 గ్రిడ్ ఆటో-అరేంజ్ పూర్తయింది!');
+    }
+
+    function renderManualA4Html(items) {
+      const inner = items.map((it) => `
+        <img src="${it.dataUrl}" style="position:absolute;left:${it.x}%;top:${it.y}%;width:${it.wPct}%;transform:rotate(${it.rotate}deg);z-index:${it.z};height:auto;display:block;" />`).join('');
+      return `<div style="position:relative;width:100%;aspect-ratio:210/297;background:#ffffff;overflow:hidden;border:1px solid #cbd5e1;">${inner}</div>`;
+    }
+
+    function renderDraftFiles() {
+      const box = document.getElementById('selected-files-list');
+      if (!state.draftFiles.length) {
+        box.classList.add('hidden');
+        box.innerHTML = '';
+        return;
+      }
+      box.classList.remove('hidden');
+      box.innerHTML = state.draftFiles.map((f) => `
+        <div class="flex items-center gap-2.5 p-2 rounded-lg border border-slate-200 bg-slate-50">
+          ${f.type === 'application/pdf'
+            ? `<div class="w-9 h-9 rounded bg-red-100 text-[#a93226] flex items-center justify-center shrink-0 text-[10px] font-bold">PDF</div>`
+            : `<img src="${f.dataUrl}" class="w-9 h-9 rounded object-cover border border-slate-200 shrink-0" alt="${escapeHtml(f.name)}" />`
+          }
+          <div class="min-w-0 flex-1">
+            <p class="text-xs font-semibold text-slate-800 truncate">${escapeHtml(f.name)}</p>
+            <p class="text-[10px] text-slate-500">${escapeHtml(f.sizeLabel)}</p>
+          </div>
+          <div class="flex items-center gap-1 shrink-0">
+            <button type="button" data-action="dec-page" data-id="${f.id}" class="w-6 h-6 rounded border border-slate-300 bg-white text-xs font-bold">−</button>
+            <span class="text-xs font-bold w-6 text-center tabular-nums">${f.pages}p</span>
+            <button type="button" data-action="inc-page" data-id="${f.id}" class="w-6 h-6 rounded border border-slate-300 bg-white text-xs font-bold">+</button>
+            ${f.type.startsWith('image/') ? `<button type="button" data-action="edge-crop-file" data-id="${f.id}" title="ఎడ్జ్-టు-ఎడ్జ్ క్రాప్" class="p-1.5 rounded-md text-[#a93226] hover:bg-red-50 transition"><i data-lucide="crop" class="w-4 h-4"></i></button>` : ''}
+            <button type="button" data-action="preview-file" data-id="${f.id}" title="ప్రివ్యూ చూడండి" class="p-1.5 rounded-md text-slate-600 hover:text-[#a93226] hover:bg-red-50 transition"><i data-lucide="eye" class="w-4 h-4"></i></button>
+            <button type="button" data-action="remove" data-id="${f.id}" title="తొలగించండి" class="p-1 text-slate-400 hover:text-rose-600"><i data-lucide="x" class="w-4 h-4"></i></button>
+          </div>
+        </div>`).join('');
+      if (window.lucide) lucide.createIcons();
+    }
+
+    // ==================== ID CARD CROPPER ====================
+    const cropCanvas = document.getElementById('crop-canvas');
+    const cropCtx = cropCanvas.getContext('2d');
+
+    function renderIdPreviews() {
+      const fBox = document.getElementById('id-front-preview');
+      const bBox = document.getElementById('id-back-preview');
+      const mf = document.getElementById('mini-a4-front');
+      const mb = document.getElementById('mini-a4-back');
+
+      const bwCls = state.idCard.bwEnhance ? 'grayscale contrast-125' : '';
+      if (state.idCard.frontCropped) {
+        fBox.innerHTML = `<img src="${state.idCard.frontCropped}" class="w-full h-full object-cover ${bwCls}" alt="Front" />`;
+        mf.innerHTML = `<img src="${state.idCard.frontCropped}" class="w-full h-full object-cover ${bwCls}" alt="Front" />`;
+        document.getElementById('btn-crop-front').classList.remove('hidden');
+      } else {
+        fBox.innerHTML = `<span class="text-[10px] text-slate-400">ఫోటో లేదు</span>`;
+        mf.innerHTML = '';
+        document.getElementById('btn-crop-front').classList.add('hidden');
+      }
+
+      if (state.idCard.backCropped) {
+        bBox.innerHTML = `<img src="${state.idCard.backCropped}" class="w-full h-full object-cover ${bwCls}" alt="Back" />`;
+        mb.innerHTML = `<img src="${state.idCard.backCropped}" class="w-full h-full object-cover ${bwCls}" alt="Back" />`;
+        document.getElementById('btn-crop-back').classList.remove('hidden');
+      } else {
+        bBox.innerHTML = `<span class="text-[10px] text-slate-400">ఫోటో లేదు</span>`;
+        mb.innerHTML = '';
+        document.getElementById('btn-crop-back').classList.add('hidden');
+      }
+      updateTotalUI();
+    }
+
+    function openCropper(side, dataUrl, manualId = null) {
+      cropState.side = side;
+      cropState.manualId = manualId;
+      cropState.rotate = 0;
+      cropState.brightness = 100;
+      cropState.contrast = 100;
+      cropState.offsetX = 0;
+      cropState.offsetY = 0;
+      document.getElementById('crop-brightness').value = 100;
+      document.getElementById('crop-contrast').value = 100;
+
+      const img = new Image();
+      img.onload = () => {
+        cropState.img = img;
+        if (side === 'manual') {
+          const maxW = 428;
+          const maxH = 380;
+          const ratio = Math.min(maxW / img.width, maxH / img.height);
+          cropCanvas.width = Math.max(240, Math.round(img.width * ratio));
+          cropCanvas.height = Math.max(180, Math.round(img.height * ratio));
+        } else {
+          cropCanvas.width = 428;
+          cropCanvas.height = 270;
+        }
+        const fitScale = side === 'manual'
+          ? Math.min(cropCanvas.width / img.width, cropCanvas.height / img.height)
+          : Math.max(cropCanvas.width / img.width, cropCanvas.height / img.height);
+        cropState.scale = fitScale;
+        document.getElementById('crop-zoom').min = (fitScale * 0.5).toFixed(2);
+        document.getElementById('crop-zoom').max = (fitScale * 3.5).toFixed(2);
+        document.getElementById('crop-zoom').value = fitScale.toFixed(2);
+        document.getElementById('crop-title').textContent =
+          side === 'front' ? 'Front Side క్రాప్ & అడ్జస్ట్'
+          : side === 'back' ? 'Back Side క్రాప్ & అడ్జస్ట్'
+          : 'ఫోటో క్రాప్ & అడ్జస్ట్ (Manual A4)';
+        drawCropCanvas();
+        document.getElementById('crop-modal').classList.remove('hidden');
+      };
+      img.src = dataUrl;
+    }
+
+    function drawCropCanvas() {
+      if (!cropState.img) return;
+      cropCtx.filter = 'none';
+      cropCtx.fillStyle = '#0f172a';
+      cropCtx.fillRect(0, 0, cropCanvas.width, cropCanvas.height);
+
+      cropCtx.save();
+      cropCtx.filter = `brightness(${cropState.brightness}%) contrast(${cropState.contrast}%)`;
+      cropCtx.translate(cropCanvas.width / 2 + cropState.offsetX, cropCanvas.height / 2 + cropState.offsetY);
+      cropCtx.rotate((cropState.rotate * Math.PI) / 180);
+      cropCtx.scale(cropState.scale, cropState.scale);
+      cropCtx.drawImage(cropState.img, -cropState.img.width / 2, -cropState.img.height / 2);
+      cropCtx.restore();
+      cropCtx.filter = 'none';
+    }
+
+    // Pointer drag for crop canvas
+    cropCanvas.addEventListener('pointerdown', (e) => {
+      cropState.dragging = true;
+      cropState.lastX = e.clientX;
+      cropState.lastY = e.clientY;
+      cropCanvas.setPointerCapture(e.pointerId);
+    });
+    cropCanvas.addEventListener('pointermove', (e) => {
+      if (!cropState.dragging) return;
+      const rect = cropCanvas.getBoundingClientRect();
+      const ratioX = cropCanvas.width / rect.width;
+      const ratioY = cropCanvas.height / rect.height;
+      cropState.offsetX += (e.clientX - cropState.lastX) * ratioX;
+      cropState.offsetY += (e.clientY - cropState.lastY) * ratioY;
+      cropState.lastX = e.clientX;
+      cropState.lastY = e.clientY;
+      drawCropCanvas();
+    });
+    cropCanvas.addEventListener('pointerup', () => { cropState.dragging = false; });
+
+    document.getElementById('crop-zoom').addEventListener('input', (e) => {
+      cropState.scale = parseFloat(e.target.value);
+      drawCropCanvas();
+    });
+    document.getElementById('btn-crop-rotate').addEventListener('click', () => {
+      cropState.rotate = (cropState.rotate + 90) % 360;
+      drawCropCanvas();
+    });
+    document.getElementById('crop-brightness').addEventListener('input', (e) => {
+      cropState.brightness = parseInt(e.target.value, 10) || 100;
+      drawCropCanvas();
+    });
+    document.getElementById('crop-contrast').addEventListener('input', (e) => {
+      cropState.contrast = parseInt(e.target.value, 10) || 100;
+      drawCropCanvas();
+    });
+    document.getElementById('btn-crop-reset').addEventListener('click', () => {
+      if (!cropState.img) return;
+      cropState.rotate = 0;
+      cropState.brightness = 100;
+      cropState.contrast = 100;
+      cropState.offsetX = 0;
+      cropState.offsetY = 0;
+      document.getElementById('crop-brightness').value = 100;
+      document.getElementById('crop-contrast').value = 100;
+      const fitScale = cropState.side === 'manual'
+        ? Math.min(cropCanvas.width / cropState.img.width, cropCanvas.height / cropState.img.height)
+        : Math.max(cropCanvas.width / cropState.img.width, cropCanvas.height / cropState.img.height);
+      cropState.scale = fitScale;
+      document.getElementById('crop-zoom').value = fitScale.toFixed(2);
+      drawCropCanvas();
+    });
+    document.getElementById('btn-crop-apply').addEventListener('click', () => {
+      const out = cropCanvas.toDataURL('image/jpeg', 0.92);
+      if (cropState.side === 'manual' && cropState.manualId) {
+        const it = state.manualItems.find((x) => x.id === cropState.manualId);
+        if (it) it.dataUrl = out;
+        document.getElementById('crop-modal').classList.add('hidden');
+        renderManualStage();
+        showToast('ఫోటో క్రాప్ & అడ్జస్ట్ సేవ్ అయింది!');
+        return;
+      }
+      if (cropState.side === 'front') state.idCard.frontCropped = out;
+      else state.idCard.backCropped = out;
+      document.getElementById('crop-modal').classList.add('hidden');
+      renderIdPreviews();
+      showToast('ID కార్డ్ క్రాప్ & అడ్జస్ట్ సేవ్ అయింది!');
+    });
+    document.getElementById('btn-close-crop').addEventListener('click', () => {
+      document.getElementById('crop-modal').classList.add('hidden');
+    });
+
+    // ID upload handlers
+    document.getElementById('btn-upload-front').addEventListener('click', () => document.getElementById('input-id-front').click());
+    document.getElementById('btn-upload-back').addEventListener('click', () => document.getElementById('input-id-back').click());
+    document.getElementById('btn-crop-front').addEventListener('click', () => {
+      if (state.idCard.frontRaw) openCropper('front', state.idCard.frontRaw);
+    });
+    document.getElementById('btn-crop-back').addEventListener('click', () => {
+      if (state.idCard.backRaw) openCropper('back', state.idCard.backRaw);
+    });
+    document.getElementById('id-bw-enhance').addEventListener('change', (e) => {
+      state.idCard.bwEnhance = e.target.checked;
+      renderIdPreviews();
+    });
+    document.getElementById('id-doc-type').addEventListener('change', (e) => {
+      state.idCard.docType = e.target.value;
+    });
+
+    function handleIdUpload(side, file) {
+      if (!file || !file.type.startsWith('image/')) {
+        showToast('దయచేసి స్పష్టమైన ఫోటో ఎంచుకోండి');
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        if (side === 'front') {
+          state.idCard.frontRaw = e.target.result;
+          state.idCard.frontCropped = e.target.result;
+        } else {
+          state.idCard.backRaw = e.target.result;
+          state.idCard.backCropped = e.target.result;
+        }
+        renderIdPreviews();
+        openCropper(side, e.target.result);
+      };
+      reader.readAsDataURL(file);
+    }
+
+    document.getElementById('input-id-front').addEventListener('change', (e) => {
+      handleIdUpload('front', e.target.files[0]);
+      e.target.value = '';
+    });
+    document.getElementById('input-id-back').addEventListener('change', (e) => {
+      handleIdUpload('back', e.target.files[0]);
+      e.target.value = '';
+    });
+
+    // ==================== PREVIEW & PAYMENT FLOW ====================
+    function openCheckoutModal() {
+      const { modeObj, copies, pages, total } = computeOrderSummary();
+      if (state.mode === 'idcard') {
+        if (!state.idCard.frontCropped && !state.idCard.backCropped) {
+          showToast('దయచేసి ముందుగా ID కార్డ్ Front లేదా Back ఫోటో అప్‌లోడ్ చేయండి');
+          return;
+        }
+      } else if (state.mode === 'manual' && !state.manualItems.length && !state.draftFiles.length) {
+        showToast('దయచేసి PDF లేదా A4 లేఅవుట్ కోసం కనీసం ఒక ఫోటో యాడ్ చేయండి');
+        return;
+      } else if (state.mode === 'certificate' && !state.draftFiles.length) {
+        showToast('దయచేసి కనీసం ఒక సర్టిఫికెట్ ఫోటో లేదా ఫైల్ అప్‌లోడ్ చేయండి');
+        return;
+      }
+
+      const box = document.getElementById('checkout-preview-box');
+      if (state.mode === 'idcard') {
+        const bwCls = state.idCard.bwEnhance && state.selectedPrintMode === 'idBw' ? 'grayscale contrast-125' : '';
+        box.innerHTML = `
+          <div class="w-44 a4-sheet rounded-md border border-slate-300 p-2 flex flex-col">
+            <div class="grid grid-cols-2 gap-1.5 mt-1">
+              <div class="aspect-[85.6/54] rounded-[2px] border border-slate-300 overflow-hidden bg-slate-50 flex items-center justify-center">
+                ${state.idCard.frontCropped ? `<img src="${state.idCard.frontCropped}" class="w-full h-full object-cover ${bwCls}" />` : `<span class="text-[8px] text-slate-400">Front</span>`}
+              </div>
+              <div class="aspect-[85.6/54] rounded-[2px] border border-slate-300 overflow-hidden bg-slate-50 flex items-center justify-center">
+                ${state.idCard.backCropped ? `<img src="${state.idCard.backCropped}" class="w-full h-full object-cover ${bwCls}" />` : `<span class="text-[8px] text-slate-400">Back</span>`}
+              </div>
+            </div>
+            <div class="mt-auto text-center text-[8px] text-slate-400">A4 Top-End Side-by-Side (85.6×54mm)</div>
+          </div>`;
+      } else if (state.mode === 'manual' && state.manualItems.length > 0) {
+        box.innerHTML = `<div class="w-48 rounded-md overflow-hidden shadow-sm">${renderManualA4Html(state.manualItems)}</div>
+          <p class="text-[10px] text-slate-500 mt-2">మీరు సెట్ చేసిన Manual A4 లేఅవుట్ ప్రివ్యూ</p>`;
+      } else {
+        box.innerHTML = `<div class="w-full space-y-2">${state.draftFiles.map((f) => `
+          <div class="bg-white border border-slate-200 rounded-lg p-2 flex items-center gap-2.5 text-xs">
+            <span class="px-1.5 py-0.5 rounded bg-slate-100 font-bold text-[10px]">${f.type === 'application/pdf' ? 'PDF' : 'IMG'}</span>
+            <span class="font-medium truncate flex-1">${escapeHtml(f.name)}</span>
+            <span class="text-slate-500">${f.pages}p</span>
+          </div>`).join('')}</div>`;
+      }
+
+      document.getElementById('chk-mode').textContent = modeObj.label;
+      document.getElementById('chk-pages').textContent = pages;
+      document.getElementById('chk-copies').textContent = copies;
+      document.getElementById('chk-total').textContent = `₹${total}`;
+      document.getElementById('chk-upi').textContent = state.config.shopPhone;
+      document.getElementById('checkout-modal').classList.remove('hidden');
+    }
+
+    function confirmOrder() {
+      const { modeObj, copies, pages, total } = computeOrderSummary();
+      const token = `PR-${state.orderCounter++}`;
+      const customerName = document.getElementById('cust-name').value.trim() || 'వాక్-ఇన్ కస్టమర్';
+      const phone = document.getElementById('cust-phone').value.trim();
+
+      const order = {
+        id: token,
+        customerName,
+        phone,
+        mode: state.mode,
+        docType: state.mode === 'idcard' ? state.idCard.docType : '',
+        printModeLabel: modeObj.short,
+        status: 'pending',
+        createdAt: 'ఇప్పుడే',
+        copies,
+        pages,
+        totalAmount: total,
+        isIdPair: state.mode === 'idcard',
+        isManualSheet: state.mode === 'manual' && state.manualItems.length > 0,
+        manualItems: (state.mode === 'manual' && state.manualItems.length > 0) ? state.manualItems.map((m) => ({ ...m })) : [],
+        bwEnhance: state.idCard.bwEnhance && state.selectedPrintMode === 'idBw',
+        frontImg: state.mode === 'idcard' ? state.idCard.frontCropped : null,
+        backImg: state.mode === 'idcard' ? state.idCard.backCropped : null,
+        files: state.mode === 'idcard' ? [] : state.draftFiles.map((f) => ({ ...f })),
+      };
+
+      state.orders.unshift(order);
+      document.getElementById('checkout-modal').classList.add('hidden');
+      document.getElementById('last-order-token').textContent = `#${token}`;
+      document.getElementById('customer-order-status').classList.remove('hidden');
+
+      if (state.mode === 'idcard') {
+        state.idCard.frontRaw = null;
+        state.idCard.frontCropped = null;
+        state.idCard.backRaw = null;
+        state.idCard.backCropped = null;
+        renderIdPreviews();
+      } else {
+        state.draftFiles = [];
+        state.manualItems = [];
+        state.selectedManualId = null;
+        renderDraftFiles();
+        renderManualStage();
+      }
+      document.getElementById('opt-custom-pages').value = '';
+      state.customPages = '';
+      updateTotalUI();
+      updateKpis();
+      playChime();
+      showToast(`ఆర్డర్ #${token} షాప్ డాష్‌బోర్డ్‌కి పంపబడింది!`);
+    }
+
+    // ==================== SHOP OWNER DASHBOARD ====================
+    function updateKpis() {
+      const pending = state.orders.filter((o) => o.status === 'pending').length;
+      const printed = state.orders.filter((o) => o.status === 'printed').length;
+      const rev = state.orders.filter((o) => o.status === 'printed').reduce((s, o) => s + o.totalAmount, 0);
+
+      const badge = document.getElementById('pending-badge');
+      badge.textContent = pending;
+      badge.classList.toggle('hidden', pending === 0);
+
+      document.getElementById('kpi-pending').textContent = pending;
+      document.getElementById('kpi-printed').textContent = printed;
+      document.getElementById('kpi-revenue').textContent = `₹${rev}`;
+    }
+
+    function renderOrders() {
+      updateKpis();
+      const list = document.getElementById('orders-list');
+      const filtered = state.orders.filter((o) => state.filter === 'all' || o.status === state.filter);
+      if (!filtered.length) {
+        list.innerHTML = `<div class="bg-white rounded-xl border border-slate-200 p-8 text-center text-sm text-slate-500">ఈ విభాగంలో ఆర్డర్లు లేవు</div>`;
+        return;
+      }
+
+      const metaMap = {
+        pending: { lbl: 'పెండింగ్', cls: 'bg-amber-100 text-amber-800' },
+        printed: { lbl: 'ప్రింట్ పూర్తయింది', cls: 'bg-emerald-100 text-emerald-800' },
+        rejected: { lbl: 'తిరస్కరించబడింది', cls: 'bg-rose-100 text-rose-800' },
+      };
+
+      list.innerHTML = filtered.map((o) => {
+        const meta = metaMap[o.status] || metaMap.pending;
+        return `
+          <article class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm space-y-3">
+            <div class="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="font-bold text-sm tabular-nums">#${escapeHtml(o.id)}</span>
+                  <span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${meta.cls}">${meta.lbl}</span>
+                  ${o.isIdPair ? `<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-indigo-50 text-indigo-700">🪪 ${escapeHtml(o.docType || 'ID')} A4 Side-by-Side</span>` : ''}
+                  <span class="text-[11px] text-slate-400">${escapeHtml(o.createdAt)}</span>
+                </div>
+                <p class="text-xs font-semibold text-slate-700 mt-1">${escapeHtml(o.customerName)} ${o.phone ? `• <span class="tabular-nums font-normal text-slate-500">${escapeHtml(o.phone)}</span>` : ''}</p>
+              </div>
+              <div class="text-right">
+                <p class="text-lg font-bold text-[#a93226] tabular-nums">₹${o.totalAmount}</p>
+                <p class="text-[11px] text-slate-500">${escapeHtml(o.printModeLabel)} • ${o.pages}p × ${o.copies}</p>
+              </div>
+            </div>
+
+            ${o.isIdPair ? `
+              <div class="flex items-center gap-2 bg-slate-50 p-2 rounded-lg border border-slate-200 w-fit">
+                ${o.frontImg ? `<img src="${o.frontImg}" class="w-24 aspect-[85.6/54] object-cover rounded border border-slate-300 ${o.bwEnhance ? 'grayscale contrast-125' : ''}" />` : ''}
+                ${o.backImg ? `<img src="${o.backImg}" class="w-24 aspect-[85.6/54] object-cover rounded border border-slate-300 ${o.bwEnhance ? 'grayscale contrast-125' : ''}" />` : ''}
+              </div>` : o.isManualSheet ? `
+              <div class="w-28 rounded overflow-hidden shadow-xs">${renderManualA4Html(o.manualItems)}</div>` : `
+              <div class="flex flex-wrap gap-1.5">
+                ${o.files.map((f, idx) => `
+                  <button type="button" data-action="preview" data-order="${o.id}" data-fidx="${idx}"
+                    class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-medium text-slate-700">
+                    <i data-lucide="${f.type === 'application/pdf' ? 'file-text' : 'image'}" class="w-3.5 h-3.5"></i>
+                    <span class="max-w-[160px] truncate">${escapeHtml(f.name)}</span>
+                  </button>`).join('')}
+              </div>`}
+
+            <div class="flex flex-wrap justify-end gap-2 pt-2 border-t border-slate-100">
+              ${o.status === 'pending' ? `
+                <button type="button" data-action="reject" data-order="${o.id}"
+                  class="px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-rose-50 hover:text-rose-700">
+                  తిరస్కరించు
+                </button>
+                <button type="button" data-action="approve-print" data-order="${o.id}"
+                  class="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm">
+                  <i data-lucide="printer" class="w-4 h-4"></i> Approve &amp; Print
+                </button>
+              ` : `
+                <button type="button" data-action="reprint" data-order="${o.id}"
+                  class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">
+                  <i data-lucide="printer" class="w-3.5 h-3.5"></i> Reprint
+                </button>
+              `}
+            </div>
+          </article>`;
+      }).join('');
+      if (window.lucide) lucide.createIcons();
+    }
+
+    // Exact A4 Top-End Side-by-Side Print Engine (85.6mm × 54mm with 10mm gap)
+    function printOrder(order) {
+      const area = document.getElementById('print-area');
+      if (order.isIdPair) {
+        const filterStyle = order.bwEnhance ? 'filter: grayscale(100%) contrast(1.25);' : '';
+        area.innerHTML = `
+          <div style="width:100%;padding-top:6mm;display:flex;justify-content:center;align-items:flex-start;gap:10mm;">
+            ${order.frontImg ? `<img src="${order.frontImg}" style="width:85.6mm;height:54mm;object-fit:cover;border:0.3mm solid #94a3b8;${filterStyle}" />` : ''}
+            ${order.backImg ? `<img src="${order.backImg}" style="width:85.6mm;height:54mm;object-fit:cover;border:0.3mm solid #94a3b8;${filterStyle}" />` : ''}
+          </div>`;
+      } else if (order.isManualSheet && order.manualItems && order.manualItems.length) {
+        area.innerHTML = `<div style="position:relative;width:194mm;height:280mm;margin:0 auto;background:#ffffff;overflow:hidden;">${
+          order.manualItems.map((it) => `<img src="${it.dataUrl}" style="position:absolute;left:${it.x}%;top:${it.y}%;width:${it.wPct}%;transform:rotate(${it.rotate}deg);z-index:${it.z};height:auto;display:block;" />`).join('')
+        }</div>`;
+      } else {
+        area.innerHTML = order.files.map((f) => `
+          <div class="print-page-break" style="text-align:center;padding:8mm;">
+            <img src="${f.dataUrl}" style="max-width:100%;max-height:260mm;margin:0 auto;" />
+          </div>`).join('');
+      }
+      setTimeout(() => window.print(), 150);
+    }
+
+    // QR Generator & Print
+    function renderQrCode() {
+      const box = document.getElementById('qrcode-box');
+      box.innerHTML = '';
+      const customUrl = (state.config.websiteUrl || '').trim();
+      const isHosted = window.location.protocol === 'https:' || window.location.protocol === 'http:';
+      const fallbackUrl = isHosted ? window.location.href.split('#')[0] : '';
+      const url = customUrl || fallbackUrl;
+
+      if (!url) {
+        box.innerHTML = `<div class="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-3 leading-relaxed text-center">
+          <strong>QR లింక్ సెట్ కాలేదు</strong><br/>
+          పక్కన ఉన్న <em>లైవ్ వెబ్‌సైట్ లింక్</em> బాక్స్‌లో మీ హోస్ట్ చేసిన లింక్ (ఉదా: Netlify) పేస్ట్ చేసి Save చేయండి.
+        </div>`;
+        return;
+      }
+
+      if (window.QRCode) {
+        try {
+          new QRCode(box, { text: url, width: 168, height: 168, colorDark: '#0f172a', colorLight: '#ffffff' });
+          return;
+        } catch (e) {}
+      }
+      box.innerHTML = `<span class="text-xs text-slate-400">QR లోడ్ కాలేదు</span>`;
+    }
+
+    function printQrPoster() {
+      const box = document.getElementById('qrcode-box');
+      const el = box.querySelector('img') || box.querySelector('canvas');
+      const src = el ? (el.tagName === 'IMG' ? el.src : el.toDataURL('image/png')) : '';
+      document.getElementById('print-area').innerHTML = `
+        <div style="text-align:center;padding:40px 24px;border:4px solid #a93226;border-radius:20px;max-width:460px;margin:30px auto;font-family:sans-serif;">
+          <div style="font-size:13px;font-weight:700;color:#a93226;">SCAN TO PRINT • QR AUTO-PRINT</div>
+          <h1 style="font-size:26px;margin:10px 0;">${escapeHtml(state.config.shopName)}</h1>
+          <p style="font-size:13px;color:#475569;margin-bottom:20px;">PDF • Photos • ID Card Front &amp; Back A4 Print</p>
+          ${src ? `<img src="${src}" style="width:230px;height:230px;margin:0 auto;display:block;border:2px solid #e2e8f0;padding:10px;border-radius:12px;" />` : ''}
+          <p style="font-size:14px;font-weight:700;margin-top:20px;">Support / UPI: ${escapeHtml(state.config.shopPhone)}</p>
+        </div>`;
+      setTimeout(() => window.print(), 150);
+    }
+
+    // Event Wiring
+    document.getElementById('tab-customer').addEventListener('click', () => switchTab('customer'));
+    document.getElementById('tab-owner').addEventListener('click', () => switchTab('owner'));
+    document.getElementById('tab-qr').addEventListener('click', () => switchTab('qr'));
+    document.getElementById('btn-jump-owner').addEventListener('click', () => switchTab('owner'));
+
+    document.querySelectorAll('.mode-card').forEach((card) => {
+      card.addEventListener('click', () => setMode(card.dataset.mode));
+    });
+
+    const dropZone = document.getElementById('drop-zone');
+    const fileInput = document.getElementById('file-input');
+    dropZone.addEventListener('click', () => fileInput.click());
+    dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('border-[#a93226]', 'bg-red-50/40'); });
+    dropZone.addEventListener('dragleave', () => { dropZone.classList.remove('border-[#a93226]', 'bg-red-50/40'); });
+    dropZone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropZone.classList.remove('border-[#a93226]', 'bg-red-50/40');
+      handleFiles(e.dataTransfer.files);
+    });
+    fileInput.addEventListener('change', (e) => { handleFiles(e.target.files); e.target.value = ''; });
+
+    document.getElementById('selected-files-list').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-action]');
+      if (!btn) return;
+      const f = state.draftFiles.find((x) => x.id === btn.dataset.id);
+      if (!f) return;
+      if (btn.dataset.action === 'edge-crop-file') {
+        openEdgeCropper('cert', f.rawDataUrl || f.dataUrl, f.id);
+        return;
+      }
+      if (btn.dataset.action === 'preview-file') {
+        document.getElementById('generic-modal-title').textContent = f.name;
+        const body = document.getElementById('generic-modal-body');
+        if (f.type === 'application/pdf' && f.dataUrl.startsWith('data:application/pdf')) {
+          body.innerHTML = `<iframe src="${f.dataUrl}" class="w-full h-[65vh] rounded-lg border border-slate-200 bg-white"></iframe>
+            <p class="text-[11px] text-slate-500 mt-2 text-center">PDF ప్రివ్యూ కనిపించకపోతే మీ బ్రౌజర్ ఇన్‌లైన్ PDF ను బ్లాక్ చేసి ఉండవచ్చు.</p>`;
+        } else if (f.type.startsWith('image/')) {
+          body.innerHTML = `<img src="${f.dataUrl}" class="max-w-full max-h-[70vh] mx-auto rounded-lg shadow-sm" alt="${escapeHtml(f.name)}" />`;
+        } else {
+          body.innerHTML = `<div class="p-6 text-center space-y-2">
+            <p class="font-bold text-slate-800">${escapeHtml(f.name)}</p>
+            <p class="text-xs text-slate-500">సైజ్: ${escapeHtml(f.sizeLabel)}</p>
+            <p class="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg p-3">ఈ ఫైల్ ఫార్మాట్ బ్రౌజర్‌లో నేరుగా ప్రివ్యూ అవ్వదు, కానీ షాప్‌కు ఆర్డర్ వెళ్తుంది.</p>
+          </div>`;
+        }
+        document.getElementById('generic-modal').classList.remove('hidden');
+        return;
+      }
+      if (btn.dataset.action === 'inc-page') f.pages += 1;
+      else if (btn.dataset.action === 'dec-page' && f.pages > 1) f.pages -= 1;
+      else if (btn.dataset.action === 'remove') state.draftFiles = state.draftFiles.filter((x) => x.id !== f.id);
+      renderDraftFiles();
+      updateTotalUI();
+    });
+
+    document.getElementById('opt-copies').addEventListener('input', (e) => {
+      state.copies = Math.max(1, parseInt(e.target.value, 10) || 1);
+      updateTotalUI();
+    });
+    document.getElementById('opt-print-mode').addEventListener('change', (e) => {
+      state.selectedPrintMode = e.target.value;
+      updateTotalUI();
+    });
+    document.getElementById('opt-custom-pages').addEventListener('input', (e) => {
+      state.customPages = e.target.value;
+      updateTotalUI();
+    });
+
+    document.getElementById('btn-preview-pay').addEventListener('click', openCheckoutModal);
+    document.getElementById('btn-close-checkout').addEventListener('click', () => document.getElementById('checkout-modal').classList.add('hidden'));
+    document.getElementById('btn-confirm-order').addEventListener('click', confirmOrder);
+
+    document.querySelectorAll('.filter-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.filter = btn.dataset.filter;
+        document.querySelectorAll('.filter-btn').forEach((b) => {
+          const active = b.dataset.filter === state.filter;
+          b.className = active
+            ? 'filter-btn px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-900 text-white'
+            : 'filter-btn px-3 py-1.5 rounded-full text-xs font-semibold bg-white border border-slate-200 text-slate-700';
+        });
+        renderOrders();
+      });
+    });
+
+    document.getElementById('btn-sound-toggle').addEventListener('click', () => {
+      state.soundEnabled = !state.soundEnabled;
+      document.getElementById('btn-sound-toggle').innerHTML =
+        `<i data-lucide="${state.soundEnabled ? 'volume-2' : 'volume-x'}" class="w-3.5 h-3.5"></i><span>సౌండ్: ${state.soundEnabled ? 'ఆన్' : 'ఆఫ్'}</span>`;
+      if (window.lucide) lucide.createIcons();
+    });
+
+    document.getElementById('orders-list').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-action]');
+      if (!btn) return;
+      const order = state.orders.find((o) => o.id === btn.dataset.order);
+      if (!order) return;
+      const action = btn.dataset.action;
+      if (action === 'preview') {
+        const f = order.files[parseInt(btn.dataset.fidx, 10)];
+        if (f) {
+          document.getElementById('generic-modal-title').textContent = f.name;
+          document.getElementById('generic-modal-body').innerHTML = `<img src="${f.dataUrl}" class="max-w-full mx-auto rounded-lg" />`;
+          document.getElementById('generic-modal').classList.remove('hidden');
+        }
+      } else if (action === 'reject') {
+        order.status = 'rejected';
+        renderOrders();
+        showToast(`ఆర్డర్ #${order.id} తిరస్కరించబడింది`);
+      } else if (action === 'approve-print') {
+        order.status = 'printed';
+        renderOrders();
+        showToast(`ఆర్డర్ #${order.id} అప్రూవ్ — ప్రింట్ ఓపెన్ అవుతోంది...`);
+        printOrder(order);
+      } else if (action === 'reprint') {
+        printOrder(order);
+      }
+    });
+
+    document.getElementById('btn-save-settings').addEventListener('click', () => {
+      const shopName = document.getElementById('cfg-shop-name').value.trim() || 'Smart Xerox';
+      const shopPhone = document.getElementById('cfg-shop-phone').value.trim();
+      state.config.shopName = shopName;
+      state.config.shopPhone = shopPhone;
+      const siteUrlEl = document.getElementById('cfg-site-url');
+      if (siteUrlEl) state.config.websiteUrl = siteUrlEl.value.trim();
+      const pinEl = document.getElementById('cfg-owner-pin');
+      if (pinEl && pinEl.value.trim().length >= 4) {
+        state.config.ownerPin = pinEl.value.trim();
+        try { localStorage.setItem('vinod_owner_pin', state.config.ownerPin); } catch (e) {}
+      }
+      const r = state.config.rates;
+      r.bwSingle = Math.max(1, parseInt(document.getElementById('cfg-bw-single').value, 10) || 2);
+      r.bwDouble = Math.max(1, parseInt(document.getElementById('cfg-bw-double').value, 10) || 3);
+      r.colorSingle = Math.max(1, parseInt(document.getElementById('cfg-color-single').value, 10) || 10);
+      r.colorDouble = Math.max(1, parseInt(document.getElementById('cfg-color-double').value, 10) || 18);
+      r.idBw = Math.max(1, parseInt(document.getElementById('cfg-id-bw').value, 10) || 5);
+      r.idColor = Math.max(1, parseInt(document.getElementById('cfg-id-color').value, 10) || 15);
+      r.photoBw = Math.max(1, parseInt(document.getElementById('cfg-photo-bw').value, 10) || 10);
+      r.photo4x6 = Math.max(1, parseInt(document.getElementById('cfg-photo-4x6').value, 10) || 20);
+
+      document.getElementById('top-shop-name').textContent = shopName;
+      document.getElementById('footer-merchant').textContent = shopName;
+      document.getElementById('footer-support').textContent = shopPhone;
+      document.getElementById('poster-shop-name').textContent = shopName;
+      document.getElementById('poster-phone').textContent = `Support / UPI: ${shopPhone}`;
+      populatePrintModes();
+      updateTotalUI();
+      renderQrCode();
+      showToast('షాప్ వివరాలు & రేట్లు సేవ్ అయ్యాయి!');
+    });
+
+    document.getElementById('btn-print-qr').addEventListener('click', printQrPoster);
+
+    // Footer Policy Modals
+    const policyInfo = {
+      about: { t: 'About Us', b: `${state.config.shopName} — వేగవంతమైన జిరాక్స్, కలర్ ప్రింటింగ్, ఫోటోలు మరియు ID కార్డ్ ప్రింట్ సేవలు.` },
+      contact: { t: 'Contact Us', b: `సంప్రదించండి: ${state.config.shopPhone}` },
+      terms: { t: 'Terms & Conditions', b: 'ప్రింట్ చేయడానికి ముందు ఫైల్స్ మరియు కాపీల సంఖ్యను సరిగ్గా చూసుకోండి.' },
+      privacy: { t: 'Privacy Policy', b: 'మీ డాక్యుమెంట్స్ ప్రింటింగ్ కోసం మాత్రమే ఉపయోగించబడతాయి. పూర్తయ్యాక తొలగించబడతాయి.' },
+      refund: { t: 'Refund Policy', b: 'ప్రింట్ లోపం ఉన్నట్లయితే రీ-ప్రింట్ లేదా రీఫండ్ అందించబడుతుంది.' },
+    };
+    document.querySelectorAll('.info-link').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const info = policyInfo[btn.dataset.info];
+        if (!info) return;
+        document.getElementById('generic-modal-title').textContent = info.t;
+        document.getElementById('generic-modal-body').textContent = info.b;
+        document.getElementById('generic-modal').classList.remove('hidden');
+      });
+    });
+
+    document.getElementById('btn-close-generic').addEventListener('click', () => document.getElementById('generic-modal').classList.add('hidden'));
+    document.getElementById('generic-modal').addEventListener('click', (e) => {
+      if (e.target === e.currentTarget) e.currentTarget.classList.add('hidden');
+    });
+
+    // Certificate upload listeners (photos + files)
+    const certInput = document.getElementById('input-cert-files');
+    document.getElementById('btn-upload-cert').addEventListener('click', () => certInput.click());
+    document.getElementById('cert-drop-box').addEventListener('click', () => certInput.click());
+    certInput.addEventListener('change', (e) => { handleCertFiles(e.target.files); e.target.value = ''; });
+
+    // Manual A4 photo arranger listeners
+    const manualInput = document.getElementById('input-manual-photos');
+    document.getElementById('btn-add-manual-photo').addEventListener('click', () => manualInput.click());
+    manualInput.addEventListener('change', (e) => { handleManualPhotos(e.target.files); e.target.value = ''; });
+
+    document.getElementById('manual-a4-stage').addEventListener('pointerdown', (e) => {
+      if (e.target === e.currentTarget) {
+        state.selectedManualId = null;
+        renderManualStage();
+      }
+    });
+    document.getElementById('manual-size-slider').addEventListener('input', (e) => {
+      const sel = state.manualItems.find((x) => x.id === state.selectedManualId);
+      if (!sel) return;
+      sel.wPct = parseInt(e.target.value, 10) || 40;
+      document.getElementById('manual-size-val').textContent = sel.wPct + '%';
+      const el = document.querySelector(`.manual-item[data-id="${sel.id}"]`);
+      if (el) el.style.width = sel.wPct + '%';
+    });
+    document.getElementById('btn-manual-crop').addEventListener('click', () => {
+      const sel = state.manualItems.find((x) => x.id === state.selectedManualId);
+      if (!sel) {
+        showToast('ముందుగా A4 షీట్‌పై ఒక ఫోటోను సెలెక్ట్ చేయండి');
+        return;
+      }
+      openCropper('manual', sel.rawDataUrl || sel.dataUrl, sel.id);
+    });
+    document.getElementById('btn-manual-rotate').addEventListener('click', () => {
+      const sel = state.manualItems.find((x) => x.id === state.selectedManualId);
+      if (!sel) return;
+      sel.rotate = (sel.rotate + 90) % 360;
+      renderManualStage();
+    });
+    document.getElementById('btn-manual-front').addEventListener('click', () => {
+      const sel = state.manualItems.find((x) => x.id === state.selectedManualId);
+      if (!sel) return;
+      sel.z = ++state.manualZCounter;
+      renderManualStage();
+    });
+    document.getElementById('btn-manual-grid').addEventListener('click', autoGridManualItems);
+    document.getElementById('btn-manual-delete').addEventListener('click', () => {
+      if (!state.selectedManualId) return;
+      state.manualItems = state.manualItems.filter((x) => x.id !== state.selectedManualId);
+      state.selectedManualId = state.manualItems.length ? state.manualItems[state.manualItems.length - 1].id : null;
+      renderManualStage();
+    });
+
+    // ==================== 4-CORNER EDGE-TO-EDGE CROPPER ====================
+    const edgeCanvas = document.getElementById('edge-crop-canvas');
+    const edgeCtx = edgeCanvas.getContext('2d');
+    const edgeState = {
+      target: null, // 'cert' | 'manual'
+      itemId: null,
+      img: null,
+      drawX: 0,
+      drawY: 0,
+      drawW: 0,
+      drawH: 0,
+      pts: [], // [{x, y}] normalized 0..1 relative to drawn image
+      activeIdx: -1,
+      brightness: 100,
+      contrast: 105,
+      bw: false,
+    };
+
+    function openEdgeCropper(target, dataUrl, itemId) {
+      edgeState.target = target;
+      edgeState.itemId = itemId;
+      edgeState.brightness = 100;
+      edgeState.contrast = 105;
+      edgeState.bw = false;
+      edgeState.activeIdx = -1;
+      document.getElementById('edge-brightness').value = 100;
+      document.getElementById('edge-contrast').value = 105;
+      document.getElementById('btn-edge-bw').textContent = 'B&W: ఆఫ్';
+      document.getElementById('edge-crop-title').textContent =
+        target === 'cert' ? 'సర్టిఫికెట్ ఎడ్జ్-టు-ఎడ్జ్ క్రాప్' : 'Manual ఎడ్జ్-టు-ఎడ్జ్ క్రాప్';
+
+      const img = new Image();
+      img.onload = () => {
+        edgeState.img = img;
+        const maxW = Math.min(420, window.innerWidth - 52);
+        const maxH = 360;
+        const scale = Math.min(maxW / img.width, maxH / img.height);
+        const pad = 22;
+        edgeState.drawW = Math.round(img.width * scale);
+        edgeState.drawH = Math.round(img.height * scale);
+        edgeCanvas.width = edgeState.drawW + pad * 2;
+        edgeCanvas.height = edgeState.drawH + pad * 2;
+        edgeState.drawX = pad;
+        edgeState.drawY = pad;
+        edgeState.pts = [
+          { x: 0.04, y: 0.04 }, // TL
+          { x: 0.96, y: 0.04 }, // TR
+          { x: 0.96, y: 0.96 }, // BR
+          { x: 0.04, y: 0.96 }, // BL
+        ];
+        drawEdgeCanvas();
+        document.getElementById('edge-crop-modal').classList.remove('hidden');
+      };
+      img.src = dataUrl;
+    }
+
+    function drawEdgeCanvas() {
+      if (!edgeState.img) return;
+      const { drawX, drawY, drawW, drawH, pts, brightness, contrast, bw } = edgeState;
+      edgeCtx.clearRect(0, 0, edgeCanvas.width, edgeCanvas.height);
+      edgeCtx.fillStyle = '#0f172a';
+      edgeCtx.fillRect(0, 0, edgeCanvas.width, edgeCanvas.height);
+
+      edgeCtx.save();
+      edgeCtx.filter = `${bw ? 'grayscale(100%) ' : ''}brightness(${brightness}%) contrast(${contrast}%)`;
+      edgeCtx.drawImage(edgeState.img, drawX, drawY, drawW, drawH);
+      edgeCtx.restore();
+
+      const screenPts = pts.map((p) => ({ x: drawX + p.x * drawW, y: drawY + p.y * drawH }));
+
+      // Semi-transparent overlay outside the polygon
+      edgeCtx.save();
+      edgeCtx.fillStyle = 'rgba(15, 23, 42, 0.55)';
+      edgeCtx.beginPath();
+      edgeCtx.rect(0, 0, edgeCanvas.width, edgeCanvas.height);
+      edgeCtx.moveTo(screenPts[0].x, screenPts[0].y);
+      screenPts.slice(1).forEach((p) => edgeCtx.lineTo(p.x, p.y));
+      edgeCtx.closePath();
+      edgeCtx.fill('evenodd');
+      edgeCtx.restore();
+
+      // Polygon edge border
+      edgeCtx.save();
+      edgeCtx.strokeStyle = '#f59e0b';
+      edgeCtx.lineWidth = 2.5;
+      edgeCtx.beginPath();
+      edgeCtx.moveTo(screenPts[0].x, screenPts[0].y);
+      screenPts.slice(1).forEach((p) => edgeCtx.lineTo(p.x, p.y));
+      edgeCtx.closePath();
+      edgeCtx.stroke();
+      edgeCtx.restore();
+
+      // Corner drag handles
+      screenPts.forEach((p, idx) => {
+        edgeCtx.beginPath();
+        edgeCtx.arc(p.x, p.y, 11, 0, Math.PI * 2);
+        edgeCtx.fillStyle = idx === edgeState.activeIdx ? '#a93226' : '#f59e0b';
+        edgeCtx.fill();
+        edgeCtx.lineWidth = 2.5;
+        edgeCtx.strokeStyle = '#ffffff';
+        edgeCtx.stroke();
+      });
+    }
+
+    function getEdgePointer(e) {
+      const rect = edgeCanvas.getBoundingClientRect();
+      return {
+        x: ((e.clientX - rect.left) / rect.width) * edgeCanvas.width,
+        y: ((e.clientY - rect.top) / rect.height) * edgeCanvas.height,
+      };
+    }
+
+    edgeCanvas.addEventListener('pointerdown', (e) => {
+      const pos = getEdgePointer(e);
+      const { drawX, drawY, drawW, drawH, pts } = edgeState;
+      let bestIdx = -1;
+      let bestDist = 30;
+      pts.forEach((p, i) => {
+        const sx = drawX + p.x * drawW;
+        const sy = drawY + p.y * drawH;
+        const d = Math.hypot(pos.x - sx, pos.y - sy);
+        if (d < bestDist) { bestDist = d; bestIdx = i; }
+      });
+      if (bestIdx !== -1) {
+        edgeState.activeIdx = bestIdx;
+        edgeCanvas.setPointerCapture(e.pointerId);
+        drawEdgeCanvas();
+      }
+    });
+
+    edgeCanvas.addEventListener('pointermove', (e) => {
+      if (edgeState.activeIdx === -1) return;
+      const pos = getEdgePointer(e);
+      const { drawX, drawY, drawW, drawH } = edgeState;
+      edgeState.pts[edgeState.activeIdx] = {
+        x: Math.max(0, Math.min(1, (pos.x - drawX) / drawW)),
+        y: Math.max(0, Math.min(1, (pos.y - drawY) / drawH)),
+      };
+      drawEdgeCanvas();
+    });
+
+    edgeCanvas.addEventListener('pointerup', () => {
+      if (edgeState.activeIdx !== -1) {
+        edgeState.activeIdx = -1;
+        drawEdgeCanvas();
+      }
+    });
+
+    // Bilinear quad-to-rectangle warp (fast, pure JS, crisp edges)
+    function applyEdgeCropWarp() {
+      const img = edgeState.img;
+      if (!img) return null;
+      const srcPts = edgeState.pts.map((p) => ({ x: p.x * img.width, y: p.y * img.height }));
+      const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+      const topW = dist(srcPts[0], srcPts[1]);
+      const botW = dist(srcPts[3], srcPts[2]);
+      const leftH = dist(srcPts[0], srcPts[3]);
+      const rightH = dist(srcPts[1], srcPts[2]);
+
+      let outW = Math.round(Math.max(topW, botW));
+      let outH = Math.round(Math.max(leftH, rightH));
+      const maxDim = 960;
+      if (Math.max(outW, outH) > maxDim) {
+        const s = maxDim / Math.max(outW, outH);
+        outW = Math.max(100, Math.round(outW * s));
+        outH = Math.max(100, Math.round(outH * s));
+      }
+
+      // Source canvas with filter applied once
+      const srcC = document.createElement('canvas');
+      srcC.width = img.width;
+      srcC.height = img.height;
+      const sCtx = srcC.getContext('2d');
+      sCtx.filter = `${edgeState.bw ? 'grayscale(100%) ' : ''}brightness(${edgeState.brightness}%) contrast(${edgeState.contrast}%)`;
+      sCtx.drawImage(img, 0, 0);
+      const srcData = sCtx.getImageData(0, 0, img.width, img.height);
+      const sp = srcData.data;
+
+      const dstC = document.createElement('canvas');
+      dstC.width = outW;
+      dstC.height = outH;
+      const dCtx = dstC.getContext('2d');
+      const dstData = dCtx.createImageData(outW, outH);
+      const dp = dstData.data;
+
+      const [tl, tr, br, bl] = srcPts;
+      const sw = img.width;
+      const sh = img.height;
+
+      for (let y = 0; y < outH; y++) {
+        const v = y / Math.max(1, outH - 1);
+        const lx = tl.x + (bl.x - tl.x) * v;
+        const ly = tl.y + (bl.y - tl.y) * v;
+        const rx = tr.x + (br.x - tr.x) * v;
+        const ry = tr.y + (br.y - tr.y) * v;
+        for (let x = 0; x < outW; x++) {
+          const u = x / Math.max(1, outW - 1);
+          const sx = Math.min(sw - 1, Math.max(0, Math.round(lx + (rx - lx) * u)));
+          const sy = Math.min(sh - 1, Math.max(0, Math.round(ly + (ry - ly) * u)));
+          const si = (sy * sw + sx) * 4;
+          const di = (y * outW + x) * 4;
+          dp[di] = sp[si];
+          dp[di + 1] = sp[si + 1];
+          dp[di + 2] = sp[si + 2];
+          dp[di + 3] = 255;
+        }
+      }
+      dCtx.putImageData(dstData, 0, 0);
+      return dstC.toDataURL('image/jpeg', 0.92);
+    }
+
+    document.getElementById('edge-brightness').addEventListener('input', (e) => {
+      edgeState.brightness = parseInt(e.target.value, 10) || 100;
+      drawEdgeCanvas();
+    });
+    document.getElementById('edge-contrast').addEventListener('input', (e) => {
+      edgeState.contrast = parseInt(e.target.value, 10) || 105;
+      drawEdgeCanvas();
+    });
+    document.getElementById('btn-edge-bw').addEventListener('click', () => {
+      edgeState.bw = !edgeState.bw;
+      document.getElementById('btn-edge-bw').textContent = `B&W: ${edgeState.bw ? 'ఆన్' : 'ఆఫ్'}`;
+      drawEdgeCanvas();
+    });
+    document.getElementById('btn-edge-reset').addEventListener('click', () => {
+      edgeState.pts = [
+        { x: 0.04, y: 0.04 },
+        { x: 0.96, y: 0.04 },
+        { x: 0.96, y: 0.96 },
+        { x: 0.04, y: 0.96 },
+      ];
+      edgeState.brightness = 100;
+      edgeState.contrast = 105;
+      edgeState.bw = false;
+      document.getElementById('edge-brightness').value = 100;
+      document.getElementById('edge-contrast').value = 105;
+      document.getElementById('btn-edge-bw').textContent = 'B&W: ఆఫ్';
+      drawEdgeCanvas();
+    });
+    document.getElementById('btn-edge-apply').addEventListener('click', () => {
+      const out = applyEdgeCropWarp();
+      if (!out) return;
+      if (edgeState.target === 'cert') {
+        const f = state.draftFiles.find((x) => x.id === edgeState.itemId);
+        if (f) f.dataUrl = out;
+        renderDraftFiles();
+      } else if (edgeState.target === 'manual') {
+        const it = state.manualItems.find((x) => x.id === edgeState.itemId);
+        if (it) it.dataUrl = out;
+        renderManualStage();
+      }
+      document.getElementById('edge-crop-modal').classList.add('hidden');
+      showToast('ఎడ్జ్-టు-ఎడ్జ్ క్రాప్ సేవ్ అయింది!');
+    });
+    document.getElementById('btn-close-edge-crop').addEventListener('click', () => {
+      document.getElementById('edge-crop-modal').classList.add('hidden');
+    });
+
+    document.getElementById('btn-manual-edge-crop').addEventListener('click', () => {
+      const sel = state.manualItems.find((x) => x.id === state.selectedManualId);
+      if (!sel) {
+        showToast('ముందుగా A4 షీట్‌పై ఒక ఫోటోను సెలెక్ట్ చేయండి');
+        return;
+      }
+      openEdgeCropper('manual', sel.rawDataUrl || sel.dataUrl, sel.id);
+    });
+
+    // ==================== OWNER PIN LOCK (Hide Dashboard from Customers) ====================
+    try {
+      const savedPin = localStorage.getItem('vinod_owner_pin');
+      if (savedPin) {
+        state.config.ownerPin = savedPin;
+        const cfgPin = document.getElementById('cfg-owner-pin');
+        if (cfgPin) cfgPin.value = savedPin;
+      }
+      if (localStorage.getItem('vinod_owner_unlocked') === '1') {
+        state.ownerUnlocked = true;
+      }
+    } catch (e) {}
+
+    function applyOwnerVisibility() {
+      const nav = document.getElementById('owner-nav');
+      const jumpBtn = document.getElementById('btn-jump-owner');
+      if (state.ownerUnlocked) {
+        nav.classList.remove('hidden');
+        nav.classList.add('flex');
+        nav.style.display = 'flex';
+        jumpBtn.classList.remove('hidden');
+      } else {
+        nav.classList.remove('flex');
+        nav.classList.add('hidden');
+        nav.style.display = 'none';
+        jumpBtn.classList.add('hidden');
+        if (state.activeTab !== 'customer') switchTab('customer');
+      }
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function openPinModal() {
+      document.getElementById('owner-pin-error').classList.add('hidden');
+      document.getElementById('owner-pin-input').value = '';
+      document.getElementById('owner-pin-modal').classList.remove('hidden');
+      setTimeout(() => document.getElementById('owner-pin-input').focus(), 80);
+    }
+
+    function tryUnlockOwner() {
+      const entered = document.getElementById('owner-pin-input').value.trim();
+      if (entered === state.config.ownerPin) {
+        state.ownerUnlocked = true;
+        try { localStorage.setItem('vinod_owner_unlocked', '1'); } catch (e) {}
+        document.getElementById('owner-pin-modal').classList.add('hidden');
+        applyOwnerVisibility();
+        switchTab('owner');
+        showToast('Shop Dashboard అన్‌లాక్ అయింది!');
+      } else {
+        document.getElementById('owner-pin-error').classList.remove('hidden');
+      }
+    }
+
+    // Secret 5-tap on brand logo/name to open Owner Login
+    let brandTapCount = 0;
+    let brandTapTimer = null;
+    document.getElementById('brand-secret-trigger').addEventListener('click', () => {
+      if (state.ownerUnlocked) return;
+      brandTapCount += 1;
+      if (brandTapTimer) clearTimeout(brandTapTimer);
+      brandTapTimer = setTimeout(() => { brandTapCount = 0; }, 1600);
+      if (brandTapCount >= 5) {
+        brandTapCount = 0;
+        openPinModal();
+      }
+    });
+
+    document.getElementById('btn-submit-pin').addEventListener('click', tryUnlockOwner);
+    document.getElementById('owner-pin-input').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') tryUnlockOwner();
+    });
+    document.getElementById('btn-cancel-pin').addEventListener('click', () => {
+      document.getElementById('owner-pin-modal').classList.add('hidden');
+    });
+    document.getElementById('btn-owner-lock').addEventListener('click', () => {
+      state.ownerUnlocked = false;
+      try { localStorage.removeItem('vinod_owner_unlocked'); } catch (e) {}
+      applyOwnerVisibility();
+      showToast('Shop Dashboard లాక్ చేయబడింది');
+    });
+
+    // Init
+    populatePrintModes();
+    updateTotalUI();
+    updateKpis();
+    renderOrders();
+    applyOwnerVisibility();
+    if (!state.ownerUnlocked && window.location.hash.toLowerCase() === '#admin') {
+      openPinModal();
+    } else if (state.ownerUnlocked && window.location.hash.toLowerCase() === '#admin') {
+      switchTab('owner');
+    }
+    if (window.lucide) lucide.createIcons();
+  </script>
+</body>
+</html>
